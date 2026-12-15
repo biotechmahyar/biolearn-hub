@@ -29,6 +29,19 @@ import { useMode } from "@/hooks/useMode";
 import { ModeSwitcher } from "@/components/site/ModeSwitcher";
 import { authApi } from "@/lib/apiClient";
 
+// Never let a slow or filtered connection leave the login button spinning
+// forever. After this timeout the user gets a clear message and can retry.
+const AUTH_TIMEOUT_MS = 20000;
+function withTimeout<T>(promise: Promise<T>, ms = AUTH_TIMEOUT_MS): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("AUTH_TIMEOUT")), ms),
+    ),
+  ]);
+}
+const CONNECTION_ERROR = "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+
 declare global {
   interface Window {
     google?: { accounts: { id: { initialize: (opts: any) => void; prompt: (cb?: (res: any) => void) => void } } };
@@ -84,13 +97,15 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
-      await signIn("email-otp", formData);
+      await withTimeout(signIn("email-otp", formData));
       setStep({ email: formData.get("email") as string });
       setIsLoading(false);
     } catch (error: any) {
       console.error("Email sign-in error:", error);
       const msg = error?.message || "";
-      if (msg.includes("RESEND_API_KEY")) {
+      if (msg.includes("AUTH_TIMEOUT")) {
+        setError(CONNECTION_ERROR);
+      } else if (msg.includes("RESEND_API_KEY")) {
         setError("سرویس ایمیل تنظیم نشده است. با مدیر سایت تماس بگیرید.");
       } else if (msg.includes("زیاد است") || msg.includes("ثانیه صبر")) {
         setError(msg);
@@ -109,11 +124,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
-      await signIn("email-otp", formData);
+      await withTimeout(signIn("email-otp", formData));
       navigate(getRedirect());
     } catch (error) {
       console.error("OTP verification error:", error);
-      setError("کد واردشده صحیح نیست. دوباره بررسی کنید.");
+      const msg = error instanceof Error ? error.message : "";
+      setError(msg.includes("AUTH_TIMEOUT") ? CONNECTION_ERROR : "کد واردشده صحیح نیست. دوباره بررسی کنید.");
       setIsLoading(false);
       setOtp("");
     }
@@ -129,7 +145,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         // Iran mode: use local JWT auth
         const email = formData.get("email") as string;
         const password = formData.get("password") as string;
-        const res = await authApi.login(email, password);
+        const res = await withTimeout(authApi.login(email, password));
         if (res.ok) {
           navigate(getRedirect());
         } else {
@@ -137,14 +153,15 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         }
       } else {
         // Global mode: use Convex auth
-        const res = await signIn("password", formData);
+        const res = await withTimeout(signIn("password", formData));
         if (res.signingIn) {
           navigate(getRedirect());
         }
       }
     } catch (error) {
       console.error("Password sign-in error:", error);
-      setError("ورود ناموفق بود. ایمیل یا رمز عبور را بررسی کنید.");
+      const msg = error instanceof Error ? error.message : "";
+      setError(msg.includes("AUTH_TIMEOUT") ? CONNECTION_ERROR : "ورود ناموفق بود. ایمیل یا رمز عبور را بررسی کنید.");
     } finally {
       setIsLoading(false);
     }
@@ -157,7 +174,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       // Step 1: Verify token server-side
-      const verified = await verifyGoogle({ idToken: credential });
+      const verified = await withTimeout(verifyGoogle({ idToken: credential }));
       // Step 2: Sign in with verified user data
       await signIn("google", {
         email: verified.email,
@@ -172,7 +189,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       }
     } catch (err: any) {
       console.error("Google sign-in error:", err);
-      setError("ورود با گوگل ناموفق بود. دوباره تلاش کنید.");
+      const msg = err instanceof Error ? err.message : "";
+      setError(msg.includes("AUTH_TIMEOUT") ? CONNECTION_ERROR : "ورود با گوگل ناموفق بود. دوباره تلاش کنید.");
       setIsLoading(false);
     }
   }, [verifyGoogle, signIn, navigate, getRedirect]);
@@ -228,19 +246,20 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       if (isIran) {
         // Iran mode: register as guest with temp email
         const tempEmail = `guest-${Date.now()}@genova.local`;
-        const res = await authApi.register(tempEmail, "guest-" + Date.now(), "مهمان");
+        const res = await withTimeout(authApi.register(tempEmail, "guest-" + Date.now(), "مهمان"));
         if (res.ok) {
           navigate(getRedirect());
         } else {
           setError("ورود مهمان ناموفق بود.");
         }
       } else {
-        await signIn("anonymous");
+        await withTimeout(signIn("anonymous"));
         navigate(getRedirect());
       }
     } catch (error) {
       console.error("Guest login error:", error);
-      setError("ورود مهمان ناموفق بود. دوباره تلاش کنید.");
+      const msg = error instanceof Error ? error.message : "";
+      setError(msg.includes("AUTH_TIMEOUT") ? CONNECTION_ERROR : "ورود مهمان ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setIsLoading(false);
     }

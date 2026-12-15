@@ -1,4 +1,5 @@
 import '@vly-ai/integrations';
+import { init as initSuperlog } from "@superlog/browser";
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RoleGate } from "@/components/RoleGate";
@@ -10,72 +11,122 @@ import { InstrumentationProvider } from "@/instrumentation.tsx";
 import { TelegramAutoLinker } from "@/components/site/TelegramAutoLinker";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
+import { WeglotProvider } from "@weglot/translate-react/react";
 import { StrictMode, useEffect, lazy, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
 import "./types/global.d.ts";
 
-// Lazy load route components for better code splitting
-const Landing = lazy(() => import("./pages/Landing.tsx"));
-const VirtualLab = lazy(() => import("./pages/VirtualLab.tsx"));
-const GenovaGame = lazy(() => import("./pages/GenovaGame.tsx"));
-const GameDisabled = lazy(() => import("./pages/GameDisabled.tsx"));
-const AuthPage = lazy(() => import("./pages/Auth.tsx"));
-const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
-const Admin = lazy(() => import("./pages/Admin.tsx"));
-const InstructorPanel = lazy(() => import("./pages/panels/InstructorPanel.tsx"));
-const MentorPanel = lazy(() => import("./pages/panels/MentorPanel.tsx"));
-const SupportPanel = lazy(() => import("./pages/panels/SupportPanel.tsx"));
-const ContentPanel = lazy(() => import("./pages/panels/ContentPanel.tsx"));
-const ContentStudio = lazy(() => import("./pages/panels/ContentStudio.tsx"));
-const TelegramBotPanel = lazy(() => import("./pages/panels/TelegramBotPanel.tsx"));
-const BaleBotPanel = lazy(() => import("./pages/panels/BaleBotPanel.tsx"));
-const TelegramMiniApp = lazy(() => import("./pages/TelegramMiniApp.tsx"));
-const TelegramAdminCenter = lazy(() => import("./pages/panels/TelegramAdminCenter.tsx"));
-const ProfileCompletion = lazy(() => import("./pages/ProfileCompletion.tsx"));
-const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+// Critical first-paint pages are bundled with the entry so the first screen and
+// the login page never depend on a separate chunk request. This removes the
+// "Failed to fetch dynamically imported module: Landing-*.js" failure that
+// showed a black screen on slow/filtered networks (Iran).
+import Landing from "./pages/Landing.tsx";
+import AuthPage from "./pages/Auth.tsx";
+
+// Retry helper for every lazy route chunk. On a flaky network a chunk fetch
+// can fail once; we retry a few times and then do one cache-busted reload so a
+// stale index.html can never leave the app on a black screen.
+const CHUNK_RELOAD_KEY = "genova-chunk-reload-at";
+function lazyWithRetry(factory: () => Promise<any>) {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await factory();
+      } catch (err) {
+        lastError = err;
+        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+      }
+    }
+    try {
+      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+      if (Date.now() - last > 30000) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+        return await new Promise(() => {});
+      }
+    } catch {
+      // ignore storage errors
+    }
+    throw lastError;
+  });
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("vite:preloadError", (event) => {
+    event.preventDefault();
+    try {
+      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+      if (Date.now() - last > 30000) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+      }
+    } catch {
+      // ignore
+    }
+  });
+}
+
+// Lazy load remaining route components for better code splitting
+const VirtualLab = lazyWithRetry(() => import("./pages/VirtualLab.tsx"));
+const GenovaGame = lazyWithRetry(() => import("./pages/GenovaGame.tsx"));
+const GameDisabled = lazyWithRetry(() => import("./pages/GameDisabled.tsx"));
+const Dashboard = lazyWithRetry(() => import("./pages/Dashboard.tsx"));
+const Admin = lazyWithRetry(() => import("./pages/Admin.tsx"));
+const InstructorPanel = lazyWithRetry(() => import("./pages/panels/InstructorPanel.tsx"));
+const MentorPanel = lazyWithRetry(() => import("./pages/panels/MentorPanel.tsx"));
+const SupportPanel = lazyWithRetry(() => import("./pages/panels/SupportPanel.tsx"));
+const ContentPanel = lazyWithRetry(() => import("./pages/panels/ContentPanel.tsx"));
+const ContentStudio = lazyWithRetry(() => import("./pages/panels/ContentStudio.tsx"));
+const TelegramBotPanel = lazyWithRetry(() => import("./pages/panels/TelegramBotPanel.tsx"));
+const BaleBotPanel = lazyWithRetry(() => import("./pages/panels/BaleBotPanel.tsx"));
+const TelegramMiniApp = lazyWithRetry(() => import("./pages/TelegramMiniApp.tsx"));
+const TelegramAdminCenter = lazyWithRetry(() => import("./pages/panels/TelegramAdminCenter.tsx"));
+const ProfileCompletion = lazyWithRetry(() => import("./pages/ProfileCompletion.tsx"));
+const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 
 // Public catalog pages
-const Courses = lazy(() => import("./pages/Courses.tsx"));
-const CourseDetail = lazy(() => import("./pages/CourseDetail.tsx"));
-const LessonPlayerPage = lazy(() => import("./pages/LessonPlayerPage.tsx"));
-const Tests = lazy(() => import("./pages/Tests.tsx"));
-const TestTake = lazy(() => import("./pages/TestTake.tsx"));
-const TestResult = lazy(() => import("./pages/TestResult.tsx"));
-const DailyQuiz = lazy(() => import("./pages/DailyQuiz.tsx"));
-const Products = lazy(() => import("./pages/Products.tsx"));
-const ProductDetail = lazy(() => import("./pages/ProductDetail.tsx"));
-const Workshops = lazy(() => import("./pages/Workshops.tsx"));
-const WorkshopDetail = lazy(() => import("./pages/WorkshopDetail.tsx"));
-const AcademyPathDetail = lazy(() => import("./pages/AcademyPathDetail.tsx"));
-const Instructors = lazy(() => import("./pages/Instructors.tsx"));
-const InstructorDetail = lazy(() => import("./pages/InstructorDetail.tsx"));
-const Skills = lazy(() => import("./pages/Skills.tsx"));
-const SkillDetail = lazy(() => import("./pages/SkillDetail.tsx"));
-const PublicResume = lazy(() => import("./pages/PublicResume.tsx"));
-const ResumeEditor = lazy(() => import("./pages/ResumeEditor.tsx"));
-const FreeContent = lazy(() => import("./pages/FreeContent.tsx"));
-const ArticleDetail = lazy(() => import("./pages/ArticleDetail.tsx"));
-const Dictionary = lazy(() => import("./pages/Dictionary.tsx"));
-const AIChat = lazy(() => import("./pages/AIChat.tsx"));
-const Pricing = lazy(() => import("./pages/Pricing.tsx"));
-const AIManagementPanel = lazy(() => import("./pages/panels/AIManagementPanel.tsx"));
-const SuperAdminPanel = lazy(() => import("./pages/panels/SuperAdminPanel.tsx"));
-const Rules = lazy(() => import("./pages/Rules.tsx"));
-const VerifyCertificate = lazy(() => import("./pages/VerifyCertificate"));
-const About = lazy(() => import("./pages/About.tsx"));
-const Marketplace = lazy(() => import("./pages/Marketplace.tsx"));
-const StoreProductDetail = lazy(() => import("./pages/ProductDetail.tsx"));
-const SellerPanel = lazy(() => import("./pages/SellerPanel.tsx"));
-const CartPage = lazy(() => import("./pages/CartPage.tsx"));
-const AdminMarketplacePanel = lazy(() => import("./pages/panels/AdminMarketplacePanel.tsx"));
-const DemoPreview = lazy(() => import("./pages/DemoPreview.tsx"));
-const ResearchLibrary = lazy(() => import("./pages/ResearchLibrary.tsx"));
-const ResearchArticle = lazy(() => import("./pages/ResearchArticle.tsx"));
-const ResearchSaved = lazy(() => import("./pages/ResearchSaved.tsx"));
-const BioNetworkExplorer = lazy(() => import("./pages/BioNetworkExplorer.tsx"));
-const GenotabPage = lazy(() => import("./pages/Genotab.tsx"));
+const Courses = lazyWithRetry(() => import("./pages/Courses.tsx"));
+const CourseDetail = lazyWithRetry(() => import("./pages/CourseDetail.tsx"));
+const LessonPlayerPage = lazyWithRetry(() => import("./pages/LessonPlayerPage.tsx"));
+const Tests = lazyWithRetry(() => import("./pages/Tests.tsx"));
+const TestTake = lazyWithRetry(() => import("./pages/TestTake.tsx"));
+const TestResult = lazyWithRetry(() => import("./pages/TestResult.tsx"));
+const DailyQuiz = lazyWithRetry(() => import("./pages/DailyQuiz.tsx"));
+const Products = lazyWithRetry(() => import("./pages/Products.tsx"));
+const ProductDetail = lazyWithRetry(() => import("./pages/ProductDetail.tsx"));
+const Workshops = lazyWithRetry(() => import("./pages/Workshops.tsx"));
+const WorkshopDetail = lazyWithRetry(() => import("./pages/WorkshopDetail.tsx"));
+const AcademyPathDetail = lazyWithRetry(() => import("./pages/AcademyPathDetail.tsx"));
+const Instructors = lazyWithRetry(() => import("./pages/Instructors.tsx"));
+const InstructorDetail = lazyWithRetry(() => import("./pages/InstructorDetail.tsx"));
+const Skills = lazyWithRetry(() => import("./pages/Skills.tsx"));
+const SkillDetail = lazyWithRetry(() => import("./pages/SkillDetail.tsx"));
+const PublicResume = lazyWithRetry(() => import("./pages/PublicResume.tsx"));
+const ResumeEditor = lazyWithRetry(() => import("./pages/ResumeEditor.tsx"));
+const FreeContent = lazyWithRetry(() => import("./pages/FreeContent.tsx"));
+const ArticleDetail = lazyWithRetry(() => import("./pages/ArticleDetail.tsx"));
+const Dictionary = lazyWithRetry(() => import("./pages/Dictionary.tsx"));
+const AIChat = lazyWithRetry(() => import("./pages/AIChat.tsx"));
+const Pricing = lazyWithRetry(() => import("./pages/Pricing.tsx"));
+const AIManagementPanel = lazyWithRetry(() => import("./pages/panels/AIManagementPanel.tsx"));
+const SuperAdminPanel = lazyWithRetry(() => import("./pages/panels/SuperAdminPanel.tsx"));
+const Rules = lazyWithRetry(() => import("./pages/Rules.tsx"));
+const VerifyCertificate = lazyWithRetry(() => import("./pages/VerifyCertificate"));
+const About = lazyWithRetry(() => import("./pages/About.tsx"));
+const Marketplace = lazyWithRetry(() => import("./pages/Marketplace.tsx"));
+const StoreProductDetail = lazyWithRetry(() => import("./pages/ProductDetail.tsx"));
+const SellerPanel = lazyWithRetry(() => import("./pages/SellerPanel.tsx"));
+const CartPage = lazyWithRetry(() => import("./pages/CartPage.tsx"));
+const AdminMarketplacePanel = lazyWithRetry(() => import("./pages/panels/AdminMarketplacePanel.tsx"));
+const DemoPreview = lazyWithRetry(() => import("./pages/DemoPreview.tsx"));
+const ResearchLibrary = lazyWithRetry(() => import("./pages/ResearchLibrary.tsx"));
+const ResearchArticle = lazyWithRetry(() => import("./pages/ResearchArticle.tsx"));
+const ResearchSaved = lazyWithRetry(() => import("./pages/ResearchSaved.tsx"));
+const BioNetworkExplorer = lazyWithRetry(() => import("./pages/BioNetworkExplorer.tsx"));
+const GenotabPage = lazyWithRetry(() => import("./pages/Genotab.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -95,6 +146,17 @@ function RouteLoading() {
       </div>
     </div>
   );
+}
+
+// Superlog browser telemetry: errors, page loads, Web Vitals and fetch/XHR
+// traces. Runs only when the build has a browser ingest key.
+if (import.meta.env.VITE_SUPERLOG_INGEST_KEY) {
+  initSuperlog({
+    service: "genova-web",
+    ingestKey: import.meta.env.VITE_SUPERLOG_INGEST_KEY,
+    endpoint: "https://superlog.sh/api/ingest",
+    environment: import.meta.env.MODE,
+  });
 }
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
@@ -142,6 +204,7 @@ function AppRouter({ children }: { children: ReactNode }) {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <WeglotProvider>
     <VlyToolbar />
     <InstrumentationProvider>
       <SettingsProvider>
@@ -387,5 +450,6 @@ createRoot(document.getElementById("root")!).render(
       </ConvexAuthProvider>
       </SettingsProvider>
     </InstrumentationProvider>
+    </WeglotProvider>
   </StrictMode>,
 );

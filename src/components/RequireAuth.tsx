@@ -1,6 +1,6 @@
 import { useAuth } from "@/hooks/use-auth";
 import { Dna } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 import { panelForRole } from "@/components/RoleGate";
 
@@ -14,10 +14,20 @@ import { panelForRole } from "@/components/RoleGate";
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated, user } = useAuth();
   const location = useLocation();
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   if (isLoading) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <span className="relative flex size-16 items-center justify-center">
           <span className="absolute inset-0 animate-ping rounded-2xl border border-primary/25" />
           <span className="flex size-14 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10">
@@ -26,6 +36,20 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         </span>
         <p className="text-sm font-bold text-foreground">صبر کنید…</p>
         <p className="text-xs text-muted-foreground">در حال بررسی دسترسی</p>
+        {slow && (
+          <div className="mt-2 space-y-2">
+            <p className="text-xs leading-6 text-muted-foreground">
+              اتصال به سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-full bg-primary px-5 py-2 text-xs font-bold text-primary-foreground"
+            >
+              تلاش دوباره
+            </button>
+          </div>
+        )}
       </main>
     );
   }

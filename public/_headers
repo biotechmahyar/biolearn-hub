@@ -1,5 +1,7 @@
 # Cache control for Cloudflare Pages.
 # HTML must always be fresh so it never references deleted JS chunks.
+/
+  Cache-Control: no-cache, no-store, must-revalidate
 /index.html
   Cache-Control: no-cache, no-store, must-revalidate
 /200.html
