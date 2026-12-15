@@ -356,7 +356,7 @@ export const createBotSessionRequest = internalMutation({
         title: "📅 درخواست جلسه جدید (از تلگرام)",
         message: `${user?.name ?? "دانشجو"} درخواست جلسه داد:\n\n📌 ${args.title.trim()}\n🕐 ${args.date.trim()} — ${args.time.trim()}\n\nبرای تأیید نهایی، زمان را با دانشجو هماهنگ کنید.`,
         linkLabel: "مشاهده در سایت",
-        linkUrl: "https://nibrc.ir/dashboard",
+        linkUrl: `${(process.env.SITE_URL?.trim() || "https://nibrc.ir").replace(/\/+$/, "")}/dashboard`,
       });
     }
     return { ok: true as const, sessionId, mentorName: mentor.name ?? "منتور" };
@@ -478,6 +478,23 @@ export const listMyBotQuestions = internalQuery({
       .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
       .order("desc")
       .take(10);
+  },
+});
+
+/** Mentor groups the linked user is a member of (bot only — no auth session). */
+export const listMyBotGroups = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const memberships = await ctx.db
+      .query("groupMembers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    const groups = [];
+    for (const m of memberships) {
+      const g = await ctx.db.get(m.groupId);
+      if (g) groups.push(g);
+    }
+    return groups;
   },
 });
 

@@ -264,7 +264,7 @@ export function ProfileScreen() {
         <MiniButton
           variant="outline"
           className="w-full"
-          onClick={() => platform.openLink("https://nibrc.ir/dashboard")}
+          onClick={() => platform.openLink(`${window.location.origin}/dashboard`)}
         >
           <ExternalLink className="size-3" />
           باز کردن پنل کامل Genova

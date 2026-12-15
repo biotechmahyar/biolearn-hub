@@ -63,6 +63,37 @@ export interface MiniAppPlatform {
   onBackButton(handler: () => void): () => void;
 }
 
+/**
+ * Read initData straight from the launch URL. Messenger WebViews pass it as
+ * `tgWebAppData` in the hash (Telegram) or query string (some Bale builds).
+ * This keeps Mini App sign-in working even when the external SDK script is
+ * blocked or slow to load.
+ */
+function getInitDataFromUrl(): string | null {
+  try {
+    const parts = [
+      window.location.hash.replace(/^#/, ""),
+      window.location.search.replace(/^\?/, ""),
+    ];
+    for (const part of parts) {
+      if (!part) continue;
+      const raw = new URLSearchParams(part).get("tgWebAppData");
+      if (!raw) continue;
+      if (raw.includes("hash=")) return raw;
+      try {
+        const decoded = decodeURIComponent(raw);
+        if (decoded.includes("hash=")) return decoded;
+      } catch {
+        // keep the raw value
+      }
+      if (raw.includes("user")) return raw;
+    }
+  } catch {
+    // SSR or restricted context
+  }
+  return null;
+}
+
 // ── SDK Access Helpers ─────────────────────────────────────────────────────
 
 /**
@@ -137,7 +168,8 @@ const telegramPlatform: MiniAppPlatform = {
   getInitData() {
     const webApp = getTelegramWebApp();
     const initData = webApp?.initData;
-    return typeof initData === "string" && initData.length > 0 ? initData : null;
+    if (typeof initData === "string" && initData.length > 0) return initData;
+    return getInitDataFromUrl();
   },
 
   getUser() {
@@ -225,7 +257,8 @@ function getBaleInitData(): string | null {
     return documentedData;
   }
   const legacyData = getLegacyBaleWebApp()?.initData;
-  return typeof legacyData === "string" && legacyData.length > 0 ? legacyData : null;
+  if (typeof legacyData === "string" && legacyData.length > 0) return legacyData;
+  return getInitDataFromUrl();
 }
 
 const balePlatform: MiniAppPlatform = {
@@ -252,10 +285,23 @@ const balePlatform: MiniAppPlatform = {
   },
 
   ready() {
-    const webApp = getBaleWebApp() ?? getLegacyBaleWebApp();
-    if (typeof webApp?.ready === "function") {
-      webApp.ready();
-    }
+    // The SDK is loaded asynchronously, so it may arrive after React mounts.
+    // Notify the host as soon as it becomes available (Bale keeps its loading
+    // overlay until ready() is called).
+    let tries = 0;
+    const ping = (): boolean => {
+      const webApp = getBaleWebApp() ?? getLegacyBaleWebApp();
+      if (typeof webApp?.ready === "function") {
+        webApp.ready();
+        return true;
+      }
+      return false;
+    };
+    if (ping()) return;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (ping() || tries >= 40) clearInterval(timer);
+    }, 250);
   },
 
   close() {
@@ -409,7 +455,7 @@ export function getMiniAppInitData(): string | null {
   // an empty/stale value on the other SDK. Prefer Bale's own value when it is
   // present so a Bale WebView is not mistaken for a normal browser/Telegram
   // context. The server still verifies the HMAC and decides the real platform.
-  return balePlatform.getInitData() ?? telegramPlatform.getInitData();
+  return balePlatform.getInitData() ?? telegramPlatform.getInitData() ?? getInitDataFromUrl();
 }
 
 /**

@@ -25,6 +25,20 @@ const DEFAULT_SETTINGS: AppSettings = { theme: "dark", accent: "teal", font: "va
 
 const STORAGE_KEY = "genova-settings";
 
+const OPTIONAL_FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap";
+
+/** Load the optional appearance fonts on demand (only when picked). */
+function ensureOptionalFontLoaded(font: FontKey) {
+  if (font !== "plex" && font !== "naskh") return;
+  if (document.getElementById("genova-optional-fonts")) return;
+  const link = document.createElement("link");
+  link.id = "genova-optional-fonts";
+  link.rel = "stylesheet";
+  link.href = OPTIONAL_FONTS_CSS;
+  document.head.appendChild(link);
+}
+
 export const ACCENT_SWATCHES: { key: AccentKey; label: string; className: string }[] = [
   { key: "teal", label: "سبز آبی", className: "bg-teal-500" },
   { key: "emerald", label: "زمردی", className: "bg-emerald-500" },
@@ -74,6 +88,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     root.classList.toggle("dark", settings.theme === "dark");
     root.setAttribute("data-accent", settings.accent);
     root.setAttribute("data-font", settings.font);
+    ensureOptionalFontLoaded(settings.font);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {

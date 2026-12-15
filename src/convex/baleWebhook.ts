@@ -46,6 +46,11 @@ import {
   type BaleApiCtx,
 } from "./baleApi";
 
+/** Public site URL (frontend), never hard-coded to an old domain. */
+function publicSiteUrl(): string {
+  return (process.env.SITE_URL?.trim() || "https://nibrc.ir").replace(/\/+$/, "");
+}
+
 /** Update types this step knows about. Anything else is ignored safely. */
 const SUPPORTED_UPDATE_TYPES = [
   "message",
@@ -268,7 +273,7 @@ export const handleBaleWebhook = httpAction(async (ctx, request) => {
         ctx as unknown as BaleApiCtx,
         cbChatId,
         "🔐 برای حفظ امنیت حساب، قطع اتصال فقط از بخش حساب کاربری سایت انجام می‌شود.",
-        { reply_markup: { inline_keyboard: [[{ text: "باز کردن حساب کاربری", url: "https://nibrc.ir/dashboard" }]] } },
+        { reply_markup: { inline_keyboard: [[{ text: "باز کردن حساب کاربری", url: `${publicSiteUrl()}/dashboard` }]] } },
       );
       return jsonResponse({ ok: true, type });
     }
@@ -322,7 +327,7 @@ export const handleBaleWebhook = httpAction(async (ctx, request) => {
       ctx as unknown as BaleApiCtx,
       chatId,
       "🔐 برای حفظ امنیت حساب، قطع اتصال فقط از بخش حساب کاربری سایت انجام می‌شود.",
-      { reply_markup: { inline_keyboard: [[{ text: "باز کردن حساب کاربری", url: "https://nibrc.ir/dashboard" }]] } },
+      { reply_markup: { inline_keyboard: [[{ text: "باز کردن حساب کاربری", url: `${publicSiteUrl()}/dashboard` }]] } },
     );
     return jsonResponse({ ok: true, type });
   }
@@ -425,7 +430,7 @@ export const handleBaleWebhook = httpAction(async (ctx, request) => {
           ctx as unknown as BaleApiCtx,
           chatId,
           "✅ حساب بله شما متصل است.\n\nمدیریت اتصال از بخش حساب کاربری سایت انجام می‌شود.",
-          { reply_markup: { inline_keyboard: [[{ text: "مدیریت حساب", url: "https://nibrc.ir/dashboard" }]] } },
+          { reply_markup: { inline_keyboard: [[{ text: "مدیریت حساب", url: `${publicSiteUrl()}/dashboard` }]] } },
         );
       }
     }
@@ -438,8 +443,7 @@ export const handleBaleWebhook = httpAction(async (ctx, request) => {
     const config = (await ctx.runQuery(internal.baleBot._getBotRuntimeConfig, {})) as {
       siteUrl?: string | null;
     } | null;
-    const siteUrl = config?.siteUrl ?? process.env.SITE_URL ?? "https://nibrc.ir";
-    const miniAppUrl = `${siteUrl.replace(/\/+$/, "")}/mini`;
+    const miniAppUrl = `${(config?.siteUrl ?? publicSiteUrl()).replace(/\/+$/, "")}/mini`;
     await sendBaleMessage(
       ctx as unknown as BaleApiCtx,
       chatId,

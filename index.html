@@ -3,19 +3,83 @@
 
 <head>
   <meta charset="UTF-8" />
-  <!-- Bale's SDK must be the first script in the document (official requirement). -->
-  <script src="https://tapi.bale.ai/miniapp.js?3"></script>
+  <style>
+    /* First paint must never be a blank/black screen. This tiny inline boot
+       screen stays visible until React mounts, then is replaced by the app. */
+    #genova-boot {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      background: #0b1120;
+      color: #e5e7eb;
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      direction: rtl;
+    }
+    #genova-boot .g-spin {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 3px solid rgba(45, 212, 191, 0.3);
+      border-top-color: #2dd4bf;
+      animation: g-spin 0.9s linear infinite;
+    }
+    #genova-boot .g-title { font-size: 18px; font-weight: 700; }
+    #genova-boot .g-msg { font-size: 13px; color: #94a3b8; max-width: 320px; line-height: 1.8; }
+    #genova-boot button {
+      display: none;
+      padding: 10px 22px;
+      border: 0;
+      border-radius: 999px;
+      background: #0d9488;
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #genova-boot.slow button { display: inline-block; }
+    #genova-boot.slow .g-spin { animation: none; opacity: 0.35; }
+    @keyframes g-spin { to { transform: rotate(360deg); } }
+  </style>
+  <!-- Mini App SDKs (Bale first, official requirement). They are only loaded
+       inside a Messenger WebView (initData in the URL). They load async so a
+       filtered CDN (telegram.org) can never block the first paint; the app
+       also reads initData straight from the URL when the SDK is missing. -->
+  <script>
+    (function () {
+      var inMiniApp = /tgWebApp|initData/i.test(location.hash + location.search);
+      if (!inMiniApp) return;
+      function load(src) {
+        try {
+          var s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.setAttribute("data-genova-sdk", "1");
+          document.head.appendChild(s);
+        } catch (e) {}
+      }
+      load("https://tapi.bale.ai/miniapp.js?3");
+      // Skip the Telegram SDK inside Bale's WebView (telegram.org is filtered
+      // in Iran and Bale clients identify themselves in the user agent).
+      if (!/bale/i.test(navigator.userAgent || "")) {
+        load("https://telegram.org/js/telegram-web-app.js");
+      }
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Genova — پلتفرم داخلی تیم برای آموزش تخصصی علوم زیستی؛ دوره، آزمون، دیکشنری و مدیریت کامل." />
   <title>Genova | پلتفرم داخلی علوم زیستی</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
+  <!-- Main font (Vazirmatn) is self-hosted in /fonts. Optional appearance
+       fonts (Google Fonts) load only when the user picked one, so no external
+       request can freeze the first paint. -->
   <script>
     // Apply saved appearance before first paint to avoid a flash of the wrong theme.
     (function () {
@@ -27,17 +91,58 @@
         else root.classList.add("dark");
         if (s.accent) root.setAttribute("data-accent", s.accent);
         if (s.font) root.setAttribute("data-font", s.font);
+        if (s.font === "plex" || s.font === "naskh") {
+          var l = document.createElement("link");
+          l.id = "genova-optional-fonts";
+          l.rel = "stylesheet";
+          l.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap";
+          document.head.appendChild(l);
+        }
       } catch (e) {}
     })();
   </script>
-  <!-- Telegram WebApp SDK — provides window.Telegram.WebApp (initData etc.)
-       when the site is opened as a Mini App inside Telegram. Harmless in browser. -->
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 
 <body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
+  <div id="root">
+    <div id="genova-boot">
+      <div class="g-spin"></div>
+      <div class="g-title">Genova</div>
+      <div class="g-msg" id="genova-boot-msg">در حال بارگذاری…</div>
+      <button type="button" onclick="window.location.reload()">تلاش دوباره</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var startedAt = Date.now();
+      function appMounted() {
+        var root = document.getElementById("root");
+        if (!root) return false;
+        for (var i = 0; i < root.children.length; i++) {
+          if (root.children[i].id !== "genova-boot") return true;
+        }
+        return false;
+      }
+      var timer = setInterval(function () {
+        if (appMounted()) { clearInterval(timer); return; }
+        if (Date.now() - startedAt > 10000) {
+          var boot = document.getElementById("genova-boot");
+          var msg = document.getElementById("genova-boot-msg");
+          if (boot) boot.classList.add("slow");
+          if (msg) msg.textContent = "بارگذاری بیشتر از حد معمول طول کشید. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+        }
+      }, 1000);
+      window.addEventListener("error", function (e) {
+        if (e && e.target && e.target.tagName === "SCRIPT" && !appMounted()) {
+          var boot = document.getElementById("genova-boot");
+          var msg = document.getElementById("genova-boot-msg");
+          if (boot) boot.classList.add("slow");
+          if (msg) msg.textContent = "خطا در بارگذاری برنامه. لطفاً صفحه را دوباره باز کنید.";
+        }
+      }, true);
+    })();
+  </script>
+  <script type="module" crossorigin src="/src/main.tsx"></script>
 </body>
 
 </html>

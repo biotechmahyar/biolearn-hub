@@ -5,7 +5,9 @@ import { api, internal } from "./_generated/api";
 // This is a PUBLIC httpAction — Telegram sends POST requests here.
 // No auth required (Telegram doesn't send Convex auth tokens).
 
-const SITE_URL = "https://nibrc.ir";
+function siteUrl(): string {
+  return (process.env.SITE_URL?.trim() || "https://nibrc.ir").replace(/\/+$/, "");
+}
 
 async function sendMsg(token: string, chatId: number, text: string, replyMarkup?: any) {
   const body: any = { chat_id: chatId, text, parse_mode: "HTML" };
@@ -30,7 +32,7 @@ function miniAppBtn(text: string, path: string) {
   // this URL (Bot API attaches the domain automatically via setChatMenuButton).
   // Keep the URL version first — if Telegram rejects it, clients fall back to
   // the /start hint below which points at the menu button.
-  return { text, web_app: { url: `${SITE_URL}${path}` } };
+  return { text, web_app: { url: `${siteUrl()}${path}` } };
 }
 
 /** Deep link that opens the bot's Mini App inside Telegram (t.me/bot?startapp). */
@@ -399,7 +401,7 @@ async function handleStart(ctx: any, token: string, chatId: number, telegramId: 
     await sendMsg(token, chatId, `سلام ${firstName}! 👋\n\nحساب شما هنوز به Genova متصل نشده است.\n\n🔑 آیا کد اتصال حساب دارید؟`, {
       inline_keyboard: [
         [{ text: "🔑 کد دارم", callback_data: "cmd_enter_code" }],
-        [{ text: "📋 دریافت کد از سایت", url: `${SITE_URL}/profile` }],
+        [{ text: "📋 دریافت کد از سایت", url: `${siteUrl()}/profile` }],
       ],
     });
     return;
@@ -456,7 +458,7 @@ async function handleUnlink(ctx: any, token: string, chatId: number, telegramId:
   const result = await ctx.runMutation(internal.telegramBot._unlinkTelegramById, { telegramId });
   if (result?.success) {
     await sendMsg(token, chatId, "✅ اتصال Telegram قطع شد.\n\nبرای اتصال دوباره، از سایت کد جدید بگیرید و همین کد را در ربات ارسال کنید.", {
-      inline_keyboard: [[{ text: "🔑 دریافت کد از سایت", url: `${SITE_URL}/dashboard` }]],
+      inline_keyboard: [[{ text: "🔑 دریافت کد از سایت", url: `${siteUrl()}/dashboard` }]],
     });
   } else {
     await sendMsg(token, chatId, "❌ اتصالی برای این حساب پیدا نشد.");
@@ -468,7 +470,7 @@ async function handleProfile(ctx: any, token: string, chatId: number, telegramId
   if (!user) {
     await sendMsg(token, chatId,
       "❌ حساب Telegram شما هنوز به Genova متصل نشده است.\n\nبرای اتصال، از سایت کد اتصال دریافت کنید.",
-      { inline_keyboard: [[urlBtn("🔗 اتصال حساب", `${SITE_URL}/auth`)]] }
+      { inline_keyboard: [[urlBtn("🔗 اتصال حساب", `${siteUrl()}/auth`)]] }
     );
     return;
   }
@@ -563,10 +565,11 @@ async function handleTasks(ctx: any, token: string, chatId: number, telegramId: 
     return;
   }
 
-  // Check if tasks table exists — use a safe query
+  // Bot has no auth session — use the internal bot query (not api.mentor).
   try {
-    const tasks = await ctx.runQuery(api.mentor.listSessions);
-    const userTasks = tasks.filter((t: any) => t.studentId === user._id && t.status === "scheduled").slice(0, 5);
+    const userTasks = await ctx.runQuery(internal.telegramBotExtras.listMyBotSessions, {
+      studentId: user._id,
+    });
 
     if (userTasks.length === 0) {
       await sendMsg(token, chatId, "✅ در حال حاضر Task فعالی ندارید.", {
@@ -597,8 +600,7 @@ async function handleNotifications(ctx: any, token: string, chatId: number, tele
     return;
   }
 
-  const prefs = await ctx.runQuery(api.telegramNotifications.getNotifPrefs);
-  const masterEnabled = prefs?.masterEnabled ?? false;
+  const masterEnabled = (user as { telegramNotificationsEnabled?: boolean }).telegramNotificationsEnabled ?? false;
 
   const text = `🔔 <b>اعلان‌های Telegram</b>
 
@@ -618,13 +620,10 @@ async function handleGroups(ctx: any, token: string, chatId: number, telegramId:
     return;
   }
 
-  const groups = await ctx.runQuery(api.collab.listMentorGroups);
-  // Check membership for each group
-  const myGroups: any[] = [];
-  for (const g of groups) {
-    const isMember = await ctx.runQuery(api.collab.isGroupMember, { groupId: g._id });
-    if (isMember) myGroups.push(g);
-  }
+  // Bot has no auth session — list memberships through the internal bot query.
+  const myGroups = await ctx.runQuery(internal.telegramBotExtras.listMyBotGroups, {
+    userId: user._id,
+  });
 
   if (myGroups.length === 0) {
     await sendMsg(token, chatId, "👥 عضو هیچ گروه منتورینگی نیستید.", {
@@ -652,8 +651,7 @@ async function handleSettings(ctx: any, token: string, chatId: number, telegramI
     return;
   }
 
-  const prefs = await ctx.runQuery(api.telegramNotifications.getNotifPrefs);
-  const masterEnabled = prefs?.masterEnabled ?? false;
+  const masterEnabled = (user as { telegramNotificationsEnabled?: boolean }).telegramNotificationsEnabled ?? false;
 
   const text = `⚙️ <b>تنظیمات</b>
 
@@ -665,7 +663,7 @@ async function handleSettings(ctx: any, token: string, chatId: number, telegramI
   await sendMsg(token, chatId, text, {
     inline_keyboard: [
       [miniAppBtn("⚙️ باز کردن تنظیمات", "/mini")],
-      [urlBtn("🌐 باز کردن سایت", SITE_URL)],
+      [urlBtn("🌐 باز کردن سایت", siteUrl())],
     ],
   });
 }
@@ -685,7 +683,7 @@ async function handleReferral(ctx: any, token: string, chatId: number, telegramI
   const user = await ctx.runQuery(internal.telegramBot._findUserByTelegramId, { telegramId });
   if (!user) {
     await sendMsg(token, chatId, "❌ حساب شما متصل نیست. ابتدا از سایت حساب خود را متصل کنید.", {
-      inline_keyboard: [[urlBtn("🔗 اتصال حساب", `${SITE_URL}/auth`)]],
+      inline_keyboard: [[urlBtn("🔗 اتصال حساب", `${siteUrl()}/auth`)]],
     });
     return;
   }
@@ -695,7 +693,7 @@ async function handleReferral(ctx: any, token: string, chatId: number, telegramI
   const botUsername = (botConfig?.[0] as any)?.botUsername ?? null;
   const link = botUsername
     ? `https://t.me/${botUsername}?start=REF${user._id}`
-    : `${SITE_URL}/auth?ref=${user._id}`;
+    : `${siteUrl()}/auth?ref=${user._id}`;
 
   const text = `🎁 <b>معرفی به دوستان</b>\n\nبا اشتراک‌گذاری لینک زیر، به ازای هر دوستی که حسابش را متصل کند\n🪙 <b>سکه رایگان</b> دریافت می‌کنید.\n\n🔗 لینک اختصاصی شما:\n<code>${link}</code>\n\nبرای مشاهده سکه‌ها و اشتراک، مینی اپ را باز کنید:`;
 
@@ -902,6 +900,10 @@ export const handleTelegramWebhook = httpAction(async (ctx, request) => {
         break;
       case "session":
         await handleSessionRequest(ctx, token, chatId, telegramId);
+        break;
+      case "referral":
+      case "invite":
+        await handleReferral(ctx, token, chatId, telegramId);
         break;
       case "answer":
         // /answer          → list open questions + set pending
