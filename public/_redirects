@@ -1,2 +1,3 @@
-# SPA fallback for Cloudflare Pages (nibrc.ir build from GitHub)
-/*    /index.html   200
+# Cloudflare Pages uses native SPA fallback (serves root index.html for unmatched routes).
+# Do NOT add "/* /index.html 200" here: Cloudflare strips .html/index and the rule loops (error 100324).
+# Keep this file present but without a catch-all redirect rule.
