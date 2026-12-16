@@ -20,13 +20,15 @@ interface ExamResult {
 export function ExamPlayer({
   kind,
   chapterId,
+  courseSlug,
   onExit,
 }: {
   kind: "chapter" | "course";
   chapterId?: string;
+  courseSlug?: string;
   onExit: () => void;
 }) {
-  const view = useQuery(api.genotabLearning.examView, { kind, chapterId });
+  const view = useQuery(api.genotabLearning.examView, { kind, chapterId, courseSlug });
   const gradeOne = useMutation(api.genotabLearning.gradeOne);
   const submitExam = useMutation(api.genotabLearning.submitExam);
 
@@ -82,7 +84,7 @@ export function ExamPlayer({
     }
     setSubmitting(true);
     try {
-      const res = await submitExam({ kind, chapterId, answers: collected });
+      const res = await submitExam({ kind, chapterId, courseSlug, answers: collected });
       setResult(res);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "ثبت آزمون ناموفق بود.");

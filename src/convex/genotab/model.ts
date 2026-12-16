@@ -267,6 +267,77 @@ export const CELL_BIOLOGY_REFERENCES: Record<string, Reference> = {
     label: "HHMI BioInteractive — animations and classroom activities",
     url: "https://www.biointeractive.org/",
   },
+
+  "openstax-dna": {
+    key: "openstax-dna",
+    label: "OpenStax Biology 2e — DNA Structure and Function (14.1)",
+    url: "https://openstax.org/books/biology-2e/pages/14-1-dna-structure-and-function",
+  },
+  "openstax-genetics": {
+    key: "openstax-genetics",
+    label: "OpenStax Biology 2e — Mendel's Experiments and Heredity (12.1)",
+    url: "https://openstax.org/books/biology-2e/pages/12-1-mendels-experiments-and-heredity",
+  },
+  "openstax-biochem": {
+    key: "openstax-biochem",
+    label: "OpenStax Biology 2e — Metabolism (6.1–6.5)",
+    url: "https://openstax.org/books/biology-2e/pages/6-1-energy-and-metabolism",
+  },
+  "openstax-microbiology": {
+    key: "openstax-microbiology",
+    label: "OpenStax Microbiology",
+    url: "https://openstax.org/books/microbiology/pages/1-introduction",
+  },
+  "lehnninger-biochem": {
+    key: "lehnninger-biochem",
+    label: "Lehninger Principles of Biochemistry (NCBI Bookshelf)",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK21581/",
+  },
+  "cdc-microbiology": {
+    key: "cdc-microbiology",
+    label: "CDC — Microbiology and infectious disease resources",
+    url: "https://www.cdc.gov/",
+  },
+  "janeway-immunobiology": {
+    key: "janeway-immunobiology",
+    label: "Janeway's Immunobiology (NCBI Bookshelf)",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK10757/",
+  },
+  "openstax-immunology": {
+    key: "openstax-immunology",
+    label: "OpenStax Biology 2e — The Immune System (42.1–42.3)",
+    url: "https://openstax.org/books/biology-2e/pages/42-1-innate-immune-responses",
+  },
+  "fields-virology": {
+    key: "fields-virology",
+    label: "Fields Virology (NCBI Bookshelf)",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK20829/",
+  },
+  "who-virology": {
+    key: "who-virology",
+    label: "World Health Organization — Viral disease fact sheets",
+    url: "https://www.who.int/health-topics",
+  },
+  "glick-biotechnology": {
+    key: "glick-biotechnology",
+    label: "Glick & Patten, Molecular Biotechnology (NCBI Bookshelf)",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK21616/",
+  },
+  "biotechnology-ethics": {
+    key: "biotechnology-ethics",
+    label: "WHO — Human genome editing: recommendations and governance",
+    url: "https://www.who.int/publications/i/item/9789240036703",
+  },
+  "bioinformatics-algorithms": {
+    key: "bioinformatics-algorithms",
+    label: "NCBI — Bioinformatics & sequence analysis resources",
+    url: "https://www.ncbi.nlm.nih.gov/guide/",
+  },
+  "ensembl": {
+    key: "ensembl",
+    label: "Ensembl Genome Browser",
+    url: "https://www.ensembl.org/",
+  },
 };
 
 // ── Curriculum: nine subjects (spec §3) ─────────────────────────────────────
@@ -291,8 +362,8 @@ export const SUBJECTS: Subject[] = [
     phase: 1,
     blurb: "DNA، رونویسی، ترجمه و تنظیم بیان ژن در سطح مولکولی.",
     icon: "dna",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["molecular-biology"],
   },
   {
     id: "genetics",
@@ -302,8 +373,8 @@ export const SUBJECTS: Subject[] = [
     phase: 1,
     blurb: "وراثت مندلی، ژنوم، جهش و ابزارهای ژنومیک.",
     icon: "chromosome",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["genetics-genomics"],
   },
   {
     id: "biochemistry",
@@ -313,8 +384,8 @@ export const SUBJECTS: Subject[] = [
     phase: 1,
     blurb: "ماکرومولکول‌ها، آنزیم‌ها و مسیرهای تولید انرژی.",
     icon: "molecule",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["biochemistry"],
   },
   {
     id: "microbiology",
@@ -324,8 +395,8 @@ export const SUBJECTS: Subject[] = [
     phase: 1,
     blurb: "باکتری، قارچ و ویروس؛ کشت، رنگ‌آمیزی و کنترل رشد.",
     icon: "microbe",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["microbiology"],
   },
   {
     id: "immunology",
@@ -335,8 +406,8 @@ export const SUBJECTS: Subject[] = [
     phase: 1,
     blurb: "ایمنی ذاتی و اکتسابی، آنتی‌بادی و پاسخ ایمنی.",
     icon: "shield",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["immunology"],
   },
   {
     id: "virology",
@@ -346,8 +417,8 @@ export const SUBJECTS: Subject[] = [
     phase: 2,
     blurb: "ساختار ویروس، چرخه تکثیر و ویروس‌های مهم انسانی.",
     icon: "virus",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["virology"],
   },
   {
     id: "biotechnology",
@@ -357,8 +428,8 @@ export const SUBJECTS: Subject[] = [
     phase: 2,
     blurb: "DNA نوترکیب، PCR، بیان پروتئین و کاربردهای صنعتی.",
     icon: "flask",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["biotechnology"],
   },
   {
     id: "bioinformatics",
@@ -368,8 +439,8 @@ export const SUBJECTS: Subject[] = [
     phase: 2,
     blurb: "همترازی توالی، بانک‌های زیستی و تحلیل داده‌های زیستی.",
     icon: "laptop",
-    status: "in_production",
-    courseSlugs: [],
+    status: "published",
+    courseSlugs: ["bioinformatics"],
   },
 ];
 
@@ -425,6 +496,115 @@ export const CELL_BIOLOGY_CHAPTERS: Chapter[] = [
     lessonIds: ["cb-16", "cb-17", "cb-18", "cb-19", "cb-20"],
   },
 ];
+
+const COURSE_META: { slug: string; subjectId: string; titleFa: string; titleEn: string; description: string; phaseNote: string }[] = [
+  { slug: "molecular-biology", subjectId: "molecular-biology", titleFa: "زیست‌شناسی مولکولی", titleEn: "Molecular Biology", description: "DNA، همانندسازی، رونویسی، ترجمه و تنظیم بیان ژن — از ساختار ژنوم تا فناوری‌های مهندسی ژنتیک.", phaseNote: "بدون پیش‌نیاز" },
+  { slug: "genetics-genomics", subjectId: "genetics", titleFa: "ژنتیک و ژنومیکس", titleEn: "Genetics & Genomics", description: "وراثت مندلی و غیرمندلی، کروموزوم‌ها، جهش و بیماری‌های ژنتیکی، و ژنومیکس در پزشکی شخصی.", phaseNote: "آشنایی با مفاهیم پایهٔ سلولی مفید است" },
+  { slug: "biochemistry", subjectId: "biochemistry", titleFa: "بیوشیمی", titleEn: "Biochemistry", description: "اسیدهای آمینه و آنزیم‌ها، کربوهیدرات‌ها و لیپیدها، و مسیرهای تولید انرژی از گلیکولیز تا فسفریلاسیون اکسیداتیو.", phaseNote: "بدون پیش‌نیاز" },
+  { slug: "microbiology", subjectId: "microbiology", titleFa: "میکروبیولوژی", titleEn: "Microbiology", description: "ساختار باکتری‌ها، قارچ‌ها و ویروس‌ها، رشد و کنترل میکروبی، بیماری‌های عفونی و ایمنی زیستی.", phaseNote: "بدون پیش‌نیاز" },
+  { slug: "immunology", subjectId: "immunology", titleFa: "ایمونولوژی", titleEn: "Immunology", description: "ایمنی ذاتی و اکتسابی، لنفوسیت‌ها و آنتی‌بادی‌ها، نقص ایمنی، سرطان و واکسن‌ها.", phaseNote: "آشنایی با زیست‌شناسی سلولی مفید است" },
+  { slug: "virology", subjectId: "virology", titleFa: "ویروس‌شناسی", titleEn: "Virology", description: "ساختار و طبقه‌بندی ویروس‌ها، چرخهٔ تکثیر، ویروس‌های مهم انسانی و راه‌های درمان و پیشگیری.", phaseNote: "آشنایی با زیست‌شناسی مولکولی مفید است" },
+  { slug: "biotechnology", subjectId: "biotechnology", titleFa: "بیوتکنولوژی", titleEn: "Biotechnology", description: "ابزارهای DNA نوترکیب، PCR و کلونینگ، بیان پروتئین، بیوتکنولوژی صنعتی و اخلاق زیستی.", phaseNote: "آشنایی با زیست‌شناسی مولکولی مفید است" },
+  { slug: "bioinformatics", subjectId: "bioinformatics", titleFa: "بیوانفورماتیک", titleEn: "Bioinformatics", description: "بانک‌های دادهٔ زیستی، BLAST و هم‌ترازی، مونتاژ ژنوم، ساختار پروتئین، فیلوژنتیک و یادگیری ماشین در زیست‌شناسی.", phaseNote: "آشنایی با زیست‌شناسی مولکولی و آمار مفید است" },
+];
+
+const CHAPTER_META: Record<string, [string, string, string][]> = {
+  "molecular-biology": [
+    ["مبانی DNA و همانندسازی", "DNA Basics and Replication", "ساختار DNA، ژنوم و مکانیسم‌های همانندسازی."],
+    ["رونویسی و پردازش RNA", "Transcription and RNA Processing", "از رونویسی ژن تا پردازش و بلوغ RNA."],
+    ["ترجمه و سرنوشت پروتئین", "Translation and Protein Fate", "کد ژنتیکی، ریبوزوم و تغییرات پروتئین."],
+    ["تنظیم بیان ژن و فناوری‌ها", "Gene Regulation and Technologies", "کنترل بیان ژن و ابزارهای مولکولی."],
+  ],
+  "genetics-genomics": [
+    ["وراثت مندلی و الگوهای وراثت", "Mendelian and Non-Mendelian Inheritance", "قوانین مندل، احتمالات و الگوهای پیچیدهٔ وراثت."],
+    ["کروموزوم‌ها و سیتوژنتیک", "Chromosomes and Cytogenetics", "کروموزوم، نقشه‌های ژنتیکی و ناهنجاری‌های کروموزومی."],
+    ["جهش، ترمیم و بیماری‌های ژنتیکی", "Mutation, Repair and Genetic Disease", "انواع جهش، مکانیسم‌های ترمیم و بیماری‌های تک‌ژنی."],
+    ["ژنومیکس و پزشکی ژنتیک", "Genomics and Genomic Medicine", "توالی‌یابی نسل جدید، واریانت‌ها و پزشکی شخصی."],
+  ],
+  "biochemistry": [
+    ["اسیدهای آمینه، پروتئین و آنزیم", "Amino Acids, Proteins and Enzymes", "ساختار پروتئین، آنزیم‌ها و سینتیک آنزیمی."],
+    ["کربوهیدرات‌ها و لیپیدها", "Carbohydrates and Lipids", "ساختار و نقش قندها، چربی‌ها و غشا."],
+    ["متابولیسم و تولید انرژی", "Metabolism and Energy Production", "گلیکولیز، چرخهٔ کربس و فسفریلاسیون اکسیداتیو."],
+    ["مسیرهای ویژه و تنظیم متابولیسم", "Specialized Pathways and Regulation", "متابولیسم نیتروژن، فتوسنتز و پیام‌رسانی."],
+  ],
+  "microbiology": [
+    ["ساختار و طبقه‌بندی میکروب‌ها", "Microbial Structure and Classification", "باکتری، قارچ و ویروس؛ ساختار و رده‌بندی."],
+    ["رشد و کنترل میکروبی", "Microbial Growth and Control", "منحنی رشد، استریلیزاسیون و آنتی‌بیوتیک‌ها."],
+    ["میکروب‌ها و بیماری", "Microbes and Disease", "بیماری‌زایی، عفونت‌های مهم و پاسخ میزبان."],
+    ["میکروبیولوژی کاربردی و ایمنی زیستی", "Applied Microbiology and Biosafety", "میکروب‌های صنعتی، میکروبیوم و کار در آزمایشگاه."],
+  ],
+  "immunology": [
+    ["مبانی ایمنی و ایمنی ذاتی", "Immunology Basics and Innate Immunity", "دفاع ذاتی، التهاب و سلول‌های ایمنی."],
+    ["ایمنی اکتسابی و لنفوسیت‌ها", "Adaptive Immunity and Lymphocytes", "لنفوسیت B و T، MHC و انتخاب کلونال."],
+    ["آنتی‌بادی‌ها و کاربردهای آن‌ها", "Antibodies and Their Applications", "ساختار آنتی‌بادی، پاسخ هومورال و کاربردهای آزمایشگاهی."],
+    ["نقص ایمنی، سرطان و واکسن", "Immunodeficiency, Cancer and Vaccines", "بیماری‌های ایمنی، ایمونوتراپی و واکسن‌ها."],
+  ],
+  "virology": [
+    ["ساختار و طبقه‌بندی ویروس‌ها", "Virus Structure and Classification", "ساختار، ژنوم و رده‌بندی ویروس‌ها."],
+    ["چرخه‌های تکثیر ویروس", "Viral Replication Cycles", "ورود، رونویسی، تکثیر و خروج ویروس."],
+    ["ویروس‌های مهم انسانی", "Important Human Viruses", "رتروویروس‌ها، ویروس‌های تنفسی، کبدی و خونریزی‌دهنده."],
+    ["درمان، واکسن و همه‌گیری‌ها", "Treatment, Vaccines and Epidemics", "داروهای ضدویروسی، واکسن‌ها و پایش همه‌گیری."],
+  ],
+  "biotechnology": [
+    ["ابزارهای DNA نوترکیب", "Recombinant DNA Tools", "آنزیم‌های برش، وکتورها و PCR."],
+    ["کلونینگ و مهندسی ژنتیک", "Cloning and Genetic Engineering", "کلونینگ ژن، CRISPR و میزبان‌های بیانی."],
+    ["بیوتکنولوژی صنعتی و دارویی", "Industrial and Pharmaceutical Biotechnology", "تولید پروتئین نوترکیب، آنتی‌بادی مونوکلونال و زیست‌سوخت."],
+    ["کاربردهای پزشکی و اخلاق زیستی", "Medical Applications and Bioethics", "ژن‌درمانی، کشاورزی زیستی و اخلاق و ایمنی زیستی."],
+  ],
+  "bioinformatics": [
+    ["مبانی و بانک‌های داده", "Foundations and Databases", "بیوانفورماتیک، بانک‌های داده، فرمت‌ها و BLAST."],
+    ["الگوریتم‌ها و ژنوم", "Algorithms and Genomes", "هم‌ترازی، ماتریس‌ها، مونتاژ و شناسایی واریانت."],
+    ["ساختار و تکامل", "Structure and Evolution", "ساختار پروتئین، هوش مصنوعی، فیلوژنتیک و MSA."],
+    ["کاربردها و یادگیری ماشین", "Applications and Machine Learning", "بیان ژن، پروتئومیکس، پرایمر، یادگیری ماشین و پزشکی دقیق."],
+  ],
+};
+
+function buildCourseAndChapters(): { courses: Course[]; chapters: Chapter[] } {
+  const prefixes: Record<string, string> = {
+    "molecular-biology": "mb",
+    "genetics-genomics": "ge",
+    "biochemistry": "bc",
+    "microbiology": "mi",
+    "immunology": "im",
+    "virology": "vi",
+    "biotechnology": "bt",
+    "bioinformatics": "bf",
+  };
+  const courses: Course[] = [];
+  const chapters: Chapter[] = [];
+  for (const meta of COURSE_META) {
+    const prefix = prefixes[meta.slug];
+    const chapterIds = [1, 2, 3, 4].map((i) => `${prefix}-ch${i}`);
+    courses.push({
+      slug: meta.slug,
+      subjectId: meta.subjectId,
+      titleFa: meta.titleFa,
+      titleEn: meta.titleEn,
+      description: meta.description,
+      level: "mixed",
+      hours: 8,
+      prerequisites: meta.phaseNote,
+      status: "published",
+      chapterIds,
+    });
+    CHAPTER_META[meta.slug].forEach(([titleFa, titleEn, description], index) => {
+      chapters.push({
+        id: `${prefix}-ch${index + 1}`,
+        courseSlug: meta.slug,
+        order: index + 1,
+        titleFa,
+        titleEn,
+        description,
+        lessonIds: [0, 1, 2, 3, 4].map((k) => `${prefix}-${index * 5 + k + 1}`),
+      });
+    });
+  }
+  return { courses, chapters };
+}
+
+const BUILT = buildCourseAndChapters();
+export const ALL_COURSES: Course[] = [CELL_BIOLOGY_COURSE, ...BUILT.courses];
+export const ALL_CHAPTERS: Chapter[] = [...CELL_BIOLOGY_CHAPTERS, ...BUILT.chapters];
 
 /** Plan-level totals shown in the UI, derived from the curriculum below. */
 export const CURRICULUM_TOTALS = {

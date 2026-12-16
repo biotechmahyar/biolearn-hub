@@ -114,21 +114,49 @@ export const home = query({
     const peers = allStats.filter((row) => row.userId !== user?._id);
     const below = peers.filter((row) => (row.totalXp ?? 0) < stats.totalXp).length;
 
-    const chapterSummary = CHAPTERS.map((chapter) => {
-      const lessonIds = lessonsOfChapter(chapter.id).map((lesson) => lesson.id);
-      const done = lessonIds.filter((id) => completed.has(id)).length;
-      const examPassed = attempts.some(
-        (attempt) => attempt.kind === "chapter" && attempt.chapterId === chapter.id && attempt.passed,
-      );
-      return { id: chapter.id, titleFa: chapter.titleFa, titleEn: chapter.titleEn, total: lessonIds.length, done, examPassed };
+    const summaryFor = (courseSlug: string) => {
+      const chapters = CHAPTERS.filter((chapter) => chapter.courseSlug === courseSlug).map((chapter) => {
+        const lessonIds = lessonsOfChapter(chapter.id).map((lesson) => lesson.id);
+        const done = lessonIds.filter((id) => completed.has(id)).length;
+        const examPassed = attempts.some(
+          (attempt) => attempt.kind === "chapter" && attempt.chapterId === chapter.id && attempt.passed,
+        );
+        return { id: chapter.id, titleFa: chapter.titleFa, titleEn: chapter.titleEn, total: lessonIds.length, done, examPassed };
+      });
+      const all = lessonsOfCourse(courseSlug);
+      const done = all.filter((lesson) => completed.has(lesson.id)).length;
+      const nextLesson = all.find((lesson) => !completed.has(lesson.id)) ?? null;
+      return { chapters, done, total: all.length, nextLessonId: nextLesson?.id ?? null, nextLessonTitle: nextLesson?.titleFa ?? null };
+    };
+
+    const courseSummaries = COURSES.map((course) => {
+      const info = summaryFor(course.slug);
+      const subject = SUBJECT_LIST.find((item) => item.id === course.subjectId);
+      return {
+        slug: course.slug,
+        subjectId: course.subjectId,
+        icon: subject?.icon ?? "dna",
+        titleFa: course.titleFa,
+        titleEn: course.titleEn,
+        description: course.description,
+        level: course.level,
+        hours: course.hours,
+        prerequisites: course.prerequisites,
+        total: info.total,
+        done: info.done,
+        percent: Math.round((info.done / Math.max(1, info.total)) * 100),
+        examPassed: attempts.some((attempt) => attempt.kind === "course" && attempt.courseSlug === course.slug && attempt.passed),
+        nextLessonId: info.nextLessonId,
+        nextLessonTitle: info.nextLessonTitle,
+        chapters: info.chapters,
+      };
     });
 
-    const course = COURSES[0];
-    const courseLessons = lessonsOfCourse(course.slug);
-    const courseCompleted = courseLessons.filter((lesson) => completed.has(lesson.id)).length;
-    const nextLesson = courseLessons.find((lesson) => !completed.has(lesson.id)) ?? null;
+    const course = courseSummaries[0];
+    const courseCompleted = course.done;
+    const chapterSummary = course.chapters;
     const chapterDone = chapterSummary.filter((row) => row.examPassed).length;
-    const courseExamPassed = attempts.some((attempt) => attempt.kind === "course" && attempt.passed);
+    const courseExamPassed = course.examPassed;
     const perfectCount = progress.filter(
       (row) => row.assessmentTotal != null && row.assessmentScore === row.assessmentTotal,
     ).length;
@@ -153,23 +181,11 @@ export const home = query({
       percentile: peers.length > 0 ? Math.round((below / peers.length) * 100) : null,
       reviewCount: wrong.filter((row) => !row.resolvedAt).length,
       chapters: chapterSummary,
-      course: {
-        slug: course.slug,
-        titleFa: course.titleFa,
-        titleEn: course.titleEn,
-        description: course.description,
-        level: course.level,
-        hours: course.hours,
-        prerequisites: course.prerequisites,
-        total: courseLessons.length,
-        done: courseCompleted,
-        percent: Math.round((courseCompleted / Math.max(1, courseLessons.length)) * 100),
-        examPassed: courseExamPassed,
-        nextLessonId: nextLesson?.id ?? null,
-        chapters: chapterSummary,
-      },
+      course,
+      courses: courseSummaries,
       subjects: SUBJECT_LIST.map((subject) => {
-        const isPublished = subject.status === "published";
+        const slug = subject.courseSlugs[0] ?? null;
+        const summary = courseSummaries.find((row) => row.slug === slug);
         return {
           id: subject.id,
           titleFa: subject.titleFa,
@@ -178,9 +194,10 @@ export const home = query({
           blurb: subject.blurb,
           icon: subject.icon,
           status: subject.status,
-          courseSlug: subject.courseSlugs[0] ?? null,
+          courseSlug: slug,
           plannedLessons: 20,
-          doneLessons: isPublished ? courseCompleted : 0,
+          doneLessons: summary?.done ?? 0,
+          percent: summary?.percent ?? 0,
         };
       }),
       achievements: ACHIEVEMENTS.map(({ id, title, desc, icon, test }) => ({
@@ -334,18 +351,26 @@ export const lessonView = query({
 
 /** Chapter (15 q) or final (30 q) exam — answers stripped, no retry limit. */
 export const examView = query({
-  args: { kind: v.union(v.literal("chapter"), v.literal("course")), chapterId: v.optional(v.string()) },
+  args: {
+    kind: v.union(v.literal("chapter"), v.literal("course")),
+    chapterId: v.optional(v.string()),
+    courseSlug: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const user = await getCurrentUser(ctx);
     if (args.kind === "chapter" && !args.chapterId) return null;
     const chapter = args.kind === "chapter" ? chapterById(args.chapterId ?? "") : null;
     if (args.kind === "chapter" && !chapter) return null;
-    const pool = chapter ? chapterExamPool(chapter.id) : courseExamPool(COURSES[0].slug);
+    const examCourse =
+      chapter
+        ? (COURSES.find((candidate) => candidate.slug === chapter.courseSlug) ?? COURSES[0])
+        : (COURSES.find((candidate) => candidate.slug === args.courseSlug) ?? COURSES[0]);
+    const pool = chapter ? chapterExamPool(chapter.id) : courseExamPool(examCourse.slug);
     const count = chapter ? 15 : 30;
     const attempts = user
       ? await ctx.db
           .query("genotabExamAttempts")
-          .withIndex("by_user_course", (q) => q.eq("userId", user._id).eq("courseSlug", COURSES[0].slug))
+          .withIndex("by_user_course", (q) => q.eq("userId", user._id).eq("courseSlug", examCourse.slug))
           .collect()
       : [];
     const relevant = attempts.filter((a) => a.kind === args.kind && (args.kind === "course" || a.chapterId === chapter?.id));
@@ -354,8 +379,9 @@ export const examView = query({
     const questions = sampleExercises(pool, count, seed);
     return {
       kind: args.kind,
-      titleFa: chapter ? `آزمون فصل — ${chapter.titleFa}` : "آزمون جامع دورهٔ زیست‌شناسی سلولی",
+      titleFa: chapter ? `آزمون فصل — ${chapter.titleFa}` : `آزمون جامع دورهٔ ${examCourse.titleFa}`,
       chapterId: chapter?.id ?? null,
+      courseSlug: examCourse.slug,
       count: questions.length,
       passCount: Math.ceil(questions.length * PASS_RATIO),
       questions: questions.map((exercise) => publicExercise(exercise, seed)),
@@ -652,6 +678,7 @@ export const submitExam = mutation({
   args: {
     kind: v.union(v.literal("chapter"), v.literal("course")),
     chapterId: v.optional(v.string()),
+    courseSlug: v.optional(v.string()),
     answers: answerValidator,
   },
   handler: async (ctx, args) => {
@@ -659,7 +686,11 @@ export const submitExam = mutation({
     if (!user) throw new Error("برای شرکت در آزمون وارد حساب شوید.");
     const chapter = args.kind === "chapter" ? chapterById(args.chapterId ?? "") : null;
     if (args.kind === "chapter" && !chapter) throw new Error("فصل یافت نشد.");
-    const pool = chapter ? chapterExamPool(chapter.id) : courseExamPool(COURSES[0].slug);
+    const examCourse =
+      chapter
+        ? (COURSES.find((candidate) => candidate.slug === chapter.courseSlug) ?? COURSES[0])
+        : (COURSES.find((candidate) => candidate.slug === args.courseSlug) ?? COURSES[0]);
+    const pool = chapter ? chapterExamPool(chapter.id) : courseExamPool(examCourse.slug);
     const allowed = new Map(pool.map((exercise) => [exercise.id, exercise]));
 
     const graded = args.answers
@@ -686,7 +717,7 @@ export const submitExam = mutation({
 
     const previous = await ctx.db
       .query("genotabExamAttempts")
-      .withIndex("by_user_course", (q) => q.eq("userId", user._id).eq("courseSlug", COURSES[0].slug))
+      .withIndex("by_user_course", (q) => q.eq("userId", user._id).eq("courseSlug", examCourse.slug))
       .collect();
     const alreadyPassed = previous.some(
       (attempt) => attempt.kind === args.kind && (args.kind === "course" || attempt.chapterId === chapter?.id) && attempt.passed,
@@ -694,7 +725,7 @@ export const submitExam = mutation({
 
     await ctx.db.insert("genotabExamAttempts", {
       userId: user._id,
-      courseSlug: COURSES[0].slug,
+      courseSlug: examCourse.slug,
       kind: args.kind,
       chapterId: chapter?.id,
       score,
@@ -707,7 +738,7 @@ export const submitExam = mutation({
     if (passed && !alreadyPassed) {
       xpEarned = await grantXp(ctx, user._id, chapter ? CHAPTER_XP : COURSE_XP, chapter ? "chapter" : "course", {
         chapterId: chapter?.id,
-        courseSlug: COURSES[0].slug,
+        courseSlug: examCourse.slug,
       });
     }
 
