@@ -1,74 +1,96 @@
+import { weglotPlugin } from "@weglot/translate-react/vite";
 import { vlyPlugin } from "@vly-ai/integrations";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+
+// Inline the built JS and CSS into index.html so the app loads from a single
+// HTML file. No separate chunk/CSS requests, so a slow or filtered network can
+// never leave the loading screen stuck on a missing file.
+function inlineBundlePlugin(): Plugin {
+  return {
+    name: "genova-inline-bundle",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const htmlKey = Object.keys(bundle).find(
+        (key) => key === "index.html" || key.endsWith("/index.html"),
+      );
+      const htmlAsset = htmlKey ? bundle[htmlKey] : undefined;
+      if (!htmlAsset || htmlAsset.type !== "asset") return;
+      let html = String(htmlAsset.source);
+
+      // Inline stylesheets.
+      html = html.replace(
+        /<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g,
+        (match, href: string) => {
+          const key = href.replace(/^\//, "");
+          const asset = bundle[key];
+          if (!asset || asset.type !== "asset") return match;
+          delete bundle[key];
+          const css = String(asset.source).replace(/<\/style/gi, "<\\/style");
+          return `<style>${css}</style>`;
+        },
+      );
+
+      // Inline the entry script (all routes are in this one file).
+      html = html.replace(
+        /<script([^>]*?)src="([^"]+)"([^>]*)><\/script>/g,
+        (match, _pre: string, src: string) => {
+          const key = src.replace(/^\//, "");
+          const chunk = bundle[key];
+          if (!chunk || chunk.type !== "chunk") return match;
+          delete bundle[key];
+          const code = chunk.code.replace(/<\/script/gi, "<\\/script");
+          return `<script type="module">${code}</script>`;
+        },
+      );
+
+      // No preload links are needed when everything is inline.
+      html = html.replace(/<link[^>]+rel="modulepreload"[^>]*>\s*/g, "");
+
+      htmlAsset.source = html;
+    },
+  };
+}
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [vlyPlugin(), react(), tailwindcss()],
+export default defineConfig(({ mode }) => {
+  const { WEGLOT_API_KEY } = loadEnv(mode, ".", "");
+
+  return {
+  plugins: [
+    ...(WEGLOT_API_KEY && mode !== "test"
+      ? [weglotPlugin({ apiKey: WEGLOT_API_KEY, sourceRoot: "src" })]
+      : []),
+    vlyPlugin(),
+    react(),
+    tailwindcss(),
+    inlineBundlePlugin(),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
   },
   build: {
-    // Enable source maps for better debugging (disable in production if needed)
     sourcemap: false,
-    // Optimize chunk splitting
+    // Inline fonts and images (as data URLs) so nothing loads from an external URL.
+    assetsInlineLimit: 100_000_000,
+    cssCodeSplit: false,
+    modulePreload: false,
     rollupOptions: {
       output: {
-        // Manual chunk splitting for better caching and lazy loading
-        manualChunks: {
-          // Vendor chunks for large libraries
-          'react-vendor': ['react', 'react-dom', 'react-router'],
-          'convex-vendor': ['convex'],
-          // Large UI library chunks
-          'radix-ui': [
-            '@radix-ui/react-accordion',
-            '@radix-ui/react-alert-dialog',
-            '@radix-ui/react-avatar',
-            '@radix-ui/react-checkbox',
-            '@radix-ui/react-collapsible',
-            '@radix-ui/react-context-menu',
-            '@radix-ui/react-dialog',
-            '@radix-ui/react-dropdown-menu',
-            '@radix-ui/react-hover-card',
-            '@radix-ui/react-label',
-            '@radix-ui/react-menubar',
-            '@radix-ui/react-navigation-menu',
-            '@radix-ui/react-popover',
-            '@radix-ui/react-progress',
-            '@radix-ui/react-radio-group',
-            '@radix-ui/react-scroll-area',
-            '@radix-ui/react-select',
-            '@radix-ui/react-separator',
-            '@radix-ui/react-slider',
-            '@radix-ui/react-switch',
-            '@radix-ui/react-tabs',
-            '@radix-ui/react-toggle',
-            '@radix-ui/react-toggle-group',
-            '@radix-ui/react-tooltip',
-          ],
-          // Heavy optional libraries - separate chunks for better lazy loading
-          'framer-motion': ['framer-motion'],
-          'charts': ['recharts'],
-          'forms': ['react-hook-form', '@hookform/resolvers', 'zod'],
-        },
-        // Optimize chunk size
-        chunkFileNames: 'assets/[name]-[hash].js',
-        entryFileNames: 'assets/[name]-[hash].js',
+        // One JS file for the whole app, no runtime chunk loading.
+        inlineDynamicImports: true,
         assetFileNames: 'assets/[name]-[hash].[ext]',
       },
     },
-    // Increase chunk size warning limit for better chunking
-    chunkSizeWarningLimit: 1000,
-    // Target modern browsers for better optimization
+    chunkSizeWarningLimit: 6000,
     target: 'esnext',
-    // Minify options - using esbuild (faster than terser)
     minify: 'esbuild',
   },
-  // Optimize dependencies
   optimizeDeps: {
     include: [
       'react',
@@ -77,11 +99,10 @@ export default defineConfig({
       '@convex-dev/auth/react',
     ],
   },
-  // Performance hints
   server: {
-    // Keep HMR on, but disable full-screen error overlay
     hmr: {
       overlay: false,
     },
   },
+  };
 });

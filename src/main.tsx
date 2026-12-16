@@ -12,7 +12,7 @@ import { TelegramAutoLinker } from "@/components/site/TelegramAutoLinker";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
 import { WeglotProvider } from "@weglot/translate-react/react";
-import { StrictMode, useEffect, lazy, Suspense, type ReactNode } from "react";
+import { StrictMode, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
@@ -25,128 +25,63 @@ import "./types/global.d.ts";
 import Landing from "./pages/Landing.tsx";
 import AuthPage from "./pages/Auth.tsx";
 
-// Retry helper for every lazy route chunk. On a flaky network a chunk fetch
-// can fail once; we retry a few times and then do one cache-busted reload so a
-// stale index.html can never leave the app on a black screen.
-const CHUNK_RELOAD_KEY = "genova-chunk-reload-at";
-function lazyWithRetry(factory: () => Promise<any>) {
-  return lazy(async () => {
-    let lastError: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        return await factory();
-      } catch (err) {
-        lastError = err;
-        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
-      }
-    }
-    try {
-      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
-      if (Date.now() - last > 30000) {
-        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-        window.location.reload();
-        return await new Promise(() => {});
-      }
-    } catch {
-      // ignore storage errors
-    }
-    throw lastError;
-  });
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("vite:preloadError", (event) => {
-    event.preventDefault();
-    try {
-      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
-      if (Date.now() - last > 30000) {
-        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-        window.location.reload();
-      }
-    } catch {
-      // ignore
-    }
-  });
-}
-
-// Lazy load remaining route components for better code splitting
-const VirtualLab = lazyWithRetry(() => import("./pages/VirtualLab.tsx"));
-const GenovaGame = lazyWithRetry(() => import("./pages/GenovaGame.tsx"));
-const GameDisabled = lazyWithRetry(() => import("./pages/GameDisabled.tsx"));
-const Dashboard = lazyWithRetry(() => import("./pages/Dashboard.tsx"));
-const Admin = lazyWithRetry(() => import("./pages/Admin.tsx"));
-const InstructorPanel = lazyWithRetry(() => import("./pages/panels/InstructorPanel.tsx"));
-const MentorPanel = lazyWithRetry(() => import("./pages/panels/MentorPanel.tsx"));
-const SupportPanel = lazyWithRetry(() => import("./pages/panels/SupportPanel.tsx"));
-const ContentPanel = lazyWithRetry(() => import("./pages/panels/ContentPanel.tsx"));
-const ContentStudio = lazyWithRetry(() => import("./pages/panels/ContentStudio.tsx"));
-const TelegramBotPanel = lazyWithRetry(() => import("./pages/panels/TelegramBotPanel.tsx"));
-const BaleBotPanel = lazyWithRetry(() => import("./pages/panels/BaleBotPanel.tsx"));
-const TelegramMiniApp = lazyWithRetry(() => import("./pages/TelegramMiniApp.tsx"));
-const TelegramAdminCenter = lazyWithRetry(() => import("./pages/panels/TelegramAdminCenter.tsx"));
-const ProfileCompletion = lazyWithRetry(() => import("./pages/ProfileCompletion.tsx"));
-const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
-
-// Public catalog pages
-const Courses = lazyWithRetry(() => import("./pages/Courses.tsx"));
-const CourseDetail = lazyWithRetry(() => import("./pages/CourseDetail.tsx"));
-const LessonPlayerPage = lazyWithRetry(() => import("./pages/LessonPlayerPage.tsx"));
-const Tests = lazyWithRetry(() => import("./pages/Tests.tsx"));
-const TestTake = lazyWithRetry(() => import("./pages/TestTake.tsx"));
-const TestResult = lazyWithRetry(() => import("./pages/TestResult.tsx"));
-const DailyQuiz = lazyWithRetry(() => import("./pages/DailyQuiz.tsx"));
-const Products = lazyWithRetry(() => import("./pages/Products.tsx"));
-const ProductDetail = lazyWithRetry(() => import("./pages/ProductDetail.tsx"));
-const Workshops = lazyWithRetry(() => import("./pages/Workshops.tsx"));
-const WorkshopDetail = lazyWithRetry(() => import("./pages/WorkshopDetail.tsx"));
-const AcademyPathDetail = lazyWithRetry(() => import("./pages/AcademyPathDetail.tsx"));
-const Instructors = lazyWithRetry(() => import("./pages/Instructors.tsx"));
-const InstructorDetail = lazyWithRetry(() => import("./pages/InstructorDetail.tsx"));
-const Skills = lazyWithRetry(() => import("./pages/Skills.tsx"));
-const SkillDetail = lazyWithRetry(() => import("./pages/SkillDetail.tsx"));
-const PublicResume = lazyWithRetry(() => import("./pages/PublicResume.tsx"));
-const ResumeEditor = lazyWithRetry(() => import("./pages/ResumeEditor.tsx"));
-const FreeContent = lazyWithRetry(() => import("./pages/FreeContent.tsx"));
-const ArticleDetail = lazyWithRetry(() => import("./pages/ArticleDetail.tsx"));
-const Dictionary = lazyWithRetry(() => import("./pages/Dictionary.tsx"));
-const AIChat = lazyWithRetry(() => import("./pages/AIChat.tsx"));
-const Pricing = lazyWithRetry(() => import("./pages/Pricing.tsx"));
-const AIManagementPanel = lazyWithRetry(() => import("./pages/panels/AIManagementPanel.tsx"));
-const SuperAdminPanel = lazyWithRetry(() => import("./pages/panels/SuperAdminPanel.tsx"));
-const Rules = lazyWithRetry(() => import("./pages/Rules.tsx"));
-const VerifyCertificate = lazyWithRetry(() => import("./pages/VerifyCertificate"));
-const About = lazyWithRetry(() => import("./pages/About.tsx"));
-const Marketplace = lazyWithRetry(() => import("./pages/Marketplace.tsx"));
-const StoreProductDetail = lazyWithRetry(() => import("./pages/ProductDetail.tsx"));
-const SellerPanel = lazyWithRetry(() => import("./pages/SellerPanel.tsx"));
-const CartPage = lazyWithRetry(() => import("./pages/CartPage.tsx"));
-const AdminMarketplacePanel = lazyWithRetry(() => import("./pages/panels/AdminMarketplacePanel.tsx"));
-const DemoPreview = lazyWithRetry(() => import("./pages/DemoPreview.tsx"));
-const ResearchLibrary = lazyWithRetry(() => import("./pages/ResearchLibrary.tsx"));
-const ResearchArticle = lazyWithRetry(() => import("./pages/ResearchArticle.tsx"));
-const ResearchSaved = lazyWithRetry(() => import("./pages/ResearchSaved.tsx"));
-const BioNetworkExplorer = lazyWithRetry(() => import("./pages/BioNetworkExplorer.tsx"));
-const GenotabPage = lazyWithRetry(() => import("./pages/Genotab.tsx"));
-
-// Simple loading fallback for route transitions
-function RouteLoading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="flex flex-col items-center gap-4">
-        <div className="relative flex size-14 items-center justify-center">
-          <span className="absolute inset-0 animate-ping rounded-2xl border border-primary/25" />
-          <span className="flex size-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10">
-            <span className="block size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          </span>
-        </div>
-        <div className="text-center">
-          <p className="text-sm font-bold text-foreground">صبر کنید…</p>
-          <p className="text-xs text-muted-foreground">در حال بارگذاری صفحه</p>
-        </div>
-      </div>
-    </div>
-  );
-}
+// All routes are bundled into the entry (no lazy chunks), so the app never
+// waits for a separate JS file to load.
+import VirtualLab from "./pages/VirtualLab.tsx";
+import GenovaGame from "./pages/GenovaGame.tsx";
+import GameDisabled from "./pages/GameDisabled.tsx";
+import Dashboard from "./pages/Dashboard.tsx";
+import Admin from "./pages/Admin.tsx";
+import InstructorPanel from "./pages/panels/InstructorPanel.tsx";
+import MentorPanel from "./pages/panels/MentorPanel.tsx";
+import SupportPanel from "./pages/panels/SupportPanel.tsx";
+import ContentPanel from "./pages/panels/ContentPanel.tsx";
+import ContentStudio from "./pages/panels/ContentStudio.tsx";
+import TelegramBotPanel from "./pages/panels/TelegramBotPanel.tsx";
+import BaleBotPanel from "./pages/panels/BaleBotPanel.tsx";
+import TelegramMiniApp from "./pages/TelegramMiniApp.tsx";
+import TelegramAdminCenter from "./pages/panels/TelegramAdminCenter.tsx";
+import ProfileCompletion from "./pages/ProfileCompletion.tsx";
+import NotFound from "./pages/NotFound.tsx";
+import Courses from "./pages/Courses.tsx";
+import CourseDetail from "./pages/CourseDetail.tsx";
+import LessonPlayerPage from "./pages/LessonPlayerPage.tsx";
+import Tests from "./pages/Tests.tsx";
+import TestTake from "./pages/TestTake.tsx";
+import TestResult from "./pages/TestResult.tsx";
+import DailyQuiz from "./pages/DailyQuiz.tsx";
+import Products from "./pages/Products.tsx";
+import ProductDetail from "./pages/ProductDetail.tsx";
+import Workshops from "./pages/Workshops.tsx";
+import WorkshopDetail from "./pages/WorkshopDetail.tsx";
+import AcademyPathDetail from "./pages/AcademyPathDetail.tsx";
+import Instructors from "./pages/Instructors.tsx";
+import InstructorDetail from "./pages/InstructorDetail.tsx";
+import Skills from "./pages/Skills.tsx";
+import SkillDetail from "./pages/SkillDetail.tsx";
+import PublicResume from "./pages/PublicResume.tsx";
+import ResumeEditor from "./pages/ResumeEditor.tsx";
+import FreeContent from "./pages/FreeContent.tsx";
+import ArticleDetail from "./pages/ArticleDetail.tsx";
+import Dictionary from "./pages/Dictionary.tsx";
+import AIChat from "./pages/AIChat.tsx";
+import Pricing from "./pages/Pricing.tsx";
+import AIManagementPanel from "./pages/panels/AIManagementPanel.tsx";
+import SuperAdminPanel from "./pages/panels/SuperAdminPanel.tsx";
+import Rules from "./pages/Rules.tsx";
+import VerifyCertificate from "./pages/VerifyCertificate";
+import About from "./pages/About.tsx";
+import Marketplace from "./pages/Marketplace.tsx";
+const StoreProductDetail = ProductDetail;
+import SellerPanel from "./pages/SellerPanel.tsx";
+import CartPage from "./pages/CartPage.tsx";
+import AdminMarketplacePanel from "./pages/panels/AdminMarketplacePanel.tsx";
+import DemoPreview from "./pages/DemoPreview.tsx";
+import ResearchLibrary from "./pages/ResearchLibrary.tsx";
+import ResearchArticle from "./pages/ResearchArticle.tsx";
+import ResearchSaved from "./pages/ResearchSaved.tsx";
+import BioNetworkExplorer from "./pages/BioNetworkExplorer.tsx";
+import GenotabPage from "./pages/Genotab.tsx";
 
 // Superlog browser telemetry: errors, page loads, Web Vitals and fetch/XHR
 // traces. Runs only when the build has a browser ingest key.
@@ -214,7 +149,6 @@ createRoot(document.getElementById("root")!).render(
           <SeedBootstrap />
           <TelegramAutoLinker />
           <RouteSyncer />
-          <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route
@@ -444,7 +378,6 @@ createRoot(document.getElementById("root")!).render(
 
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </Suspense>
         </AppRouter>
         <Toaster />
       </ConvexAuthProvider>

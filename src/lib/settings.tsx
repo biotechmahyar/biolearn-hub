@@ -25,8 +25,8 @@ const DEFAULT_SETTINGS: AppSettings = { theme: "dark", accent: "teal", font: "va
 
 const STORAGE_KEY = "genova-settings";
 
-const OPTIONAL_FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap";
+// Optional appearance fonts are self-hosted in /fonts (bundled with the project).
+const OPTIONAL_FONTS_CSS = "/fonts/optional-fonts.css";
 
 /** Load the optional appearance fonts on demand (only when picked). */
 function ensureOptionalFontLoaded(font: FontKey) {

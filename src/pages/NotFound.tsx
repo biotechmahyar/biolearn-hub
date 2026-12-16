@@ -1,9 +1,7 @@
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useLocation, Link } from "react-router";
-import { lazy, Suspense } from "react";
-
-const DemoPreview = lazy(() => import("./DemoPreview.tsx"));
+import DemoPreview from "./DemoPreview.tsx";
 
 export default function NotFound() {
   const location = useLocation();
@@ -19,17 +17,7 @@ export default function NotFound() {
 
   // If a demo exists for this path, render it (not a real 404)
   if (demo !== undefined && demo !== null) {
-    return (
-      <Suspense
-        fallback={
-          <div className="flex min-h-screen items-center justify-center bg-background">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          </div>
-        }
-      >
-        <DemoPreview overrideSlug={firstSegment} overrideSubPath={restPath} />
-      </Suspense>
-    );
+    return <DemoPreview overrideSlug={firstSegment} overrideSubPath={restPath} />;
   }
 
   // Still loading
