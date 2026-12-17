@@ -1201,6 +1201,527 @@ function MicroscopeSim({ done, onComplete }: SimProps) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+//  7) PCR REACTION SETUP
+// ═══════════════════════════════════════════════════════════════════════════
+
+function PcrSim({ done, onComplete }: SimProps) {
+  const [stage, setStage] = useState<"mix" | "program" | "run" | "done">("mix");
+  const [mix, setMix] = useState("");
+  const [primers, setPrimers] = useState("");
+  const [template, setTemplate] = useState("");
+  const [anneal, setAnneal] = useState<number | null>(null);
+  const [cycles, setCycles] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+  const [mistakes, setMistakes] = useState(0);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+
+  const score = Math.max(60, 100 - mistakes * 15);
+
+  const reset = () => {
+    setStage("mix");
+    setMix("");
+    setPrimers("");
+    setTemplate("");
+    setAnneal(null);
+    setCycles(null);
+    setRunning(false);
+    setMistakes(0);
+    setFeedback(null);
+  };
+
+  const num = (s: string) => Number(s.replace(/[٫,]/g, ".").replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d))));
+
+  const checkMix = () => {
+    const m = num(mix);
+    const p = num(primers);
+    const t = num(template);
+    if (![m, p, t].every((x) => Number.isFinite(x))) {
+      setFeedback({ ok: false, text: "حجم هر سه جزء را به میکرولیتر وارد کنید." });
+      return;
+    }
+    if (m + p + t > 20) {
+      setMistakes((x) => x + 1);
+      setFeedback({ ok: false, text: "مجموع اجزا از ۲۰ میکرولیتر بیشتر شد؛ حجم آب مقطر منفی می‌شود." });
+      return;
+    }
+    const ok = Math.abs(m - 10) <= 0.5 && Math.abs(p - 2) <= 0.5 && Math.abs(t - 2) <= 0.5;
+    if (!ok) {
+      setMistakes((x) => x + 1);
+      setFeedback({ ok: false, text: "ترکیب درست برای واکنش ۲۰ میکرولیتری: ۱۰ مستر میکس + ۲ پرایمر + ۲ الگو + ۶ آب مقطر." });
+      return;
+    }
+    setFeedback({ ok: true, text: `ترکیب درست است: ${fa(20 - (m + p + t))} میکرولیتر آب مقطر اضافه کنید.` });
+    setStage("program");
+  };
+
+  const checkProgram = () => {
+    if (anneal === null || cycles === null) {
+      setFeedback({ ok: false, text: "دمای اتصال پرایمر و تعداد چرخه‌ها را انتخاب کنید." });
+      return;
+    }
+    if (anneal !== 58) {
+      setMistakes((x) => x + 1);
+      setFeedback({ ok: false, text: "دمای اتصال باید حدود ۵ درجه کمتر از Tm پرایمر (۶۰ درجه) باشد؛ ۵۸ درجه مناسب است." });
+      return;
+    }
+    if (cycles !== 30) {
+      setMistakes((x) => x + 1);
+      setFeedback({ ok: false, text: "برای مقدار معمول DNA و PCR معمولی، ۳۰ چرخه کافی است." });
+      return;
+    }
+    setFeedback({ ok: true, text: "برنامه آماده است: ۹۵ درجه واسرشت، ۵۸ درجه اتصال، ۷۲ درجه گسترش." });
+    setStage("run");
+  };
+
+  const run = () => {
+    setRunning(true);
+    setFeedback(null);
+    timer.current = window.setTimeout(() => {
+      setRunning(false);
+      setStage("done");
+      onComplete(score);
+    }, 1400);
+  };
+
+  if (stage === "done" && !running) {
+    return (
+      <div className="space-y-3">
+        <Banner ok>واکنش PCR کامل شد؛ میلیون‌ها نسخه از قطعهٔ هدف ساخته شد.</Banner>
+        <DoneBanner score={score} onRestart={reset} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-teal-50/60 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-end gap-1.5">
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="flex h-16 w-5 flex-col justify-end overflow-hidden rounded-b-full rounded-t-sm border border-slate-300 bg-white/70">
+                <div className={cn("w-full", stage === "run" || running ? "animate-pulse bg-emerald-400" : "bg-teal-400/70")} style={{ height: `${stage === "mix" ? 30 : stage === "program" ? 55 : 75}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="rounded-xl bg-slate-800 px-3 py-2 text-center">
+            <p className="font-mono text-[15px] font-extrabold text-emerald-300">{running ? "95°C → 58°C → 72°C" : stage === "mix" ? "20 µL" : "30 cycles"}</p>
+            <p className="mt-1 text-[9.5px] text-slate-400">ترموسایکلر</p>
+          </div>
+        </div>
+      </div>
+
+      {stage === "mix" && (
+        <div className="space-y-3">
+          <StepTitle n={1}>چیدن اجزای واکنش روی یخ</StepTitle>
+          <Formula>10 + 2 + 2 + 6 µL = 20 µL</Formula>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "مستر میکس", value: mix, set: setMix, ph: "10" },
+              { label: "پرایمر (جفت)", value: primers, set: setPrimers, ph: "2" },
+              { label: "DNA الگو", value: template, set: setTemplate, ph: "2" },
+            ].map((f) => (
+              <label key={f.label} className="block">
+                <span className="mb-1 block text-[10.5px] font-semibold text-slate-600">{f.label} (µL)</span>
+                <input
+                  dir="ltr"
+                  inputMode="decimal"
+                  value={f.value}
+                  onChange={(e) => f.set(e.target.value)}
+                  placeholder={f.ph}
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono text-[12.5px] outline-none focus:border-emerald-400"
+                />
+              </label>
+            ))}
+          </div>
+          <PrimaryButton onClick={checkMix}>بررسی ترکیب واکنش</PrimaryButton>
+          <p className="text-[11px] text-slate-500">باقی حجم را آب مقطر بدون RNase پر می‌کند.</p>
+        </div>
+      )}
+
+      {stage === "program" && (
+        <div className="space-y-3">
+          <StepTitle n={2}>برنامه‌ریزی ترموسایکلر</StepTitle>
+          <p className="text-[11.5px] text-slate-600">دمای اتصال پرایمر:</p>
+          <div className="grid grid-cols-3 gap-2">
+            {[48, 58, 68].map((t) => (
+              <Choice key={t} active={anneal === t} onClick={() => setAnneal(t)}>
+                {fa(t)}°C
+              </Choice>
+            ))}
+          </div>
+          <p className="text-[11.5px] text-slate-600">تعداد چرخه:</p>
+          <div className="grid grid-cols-3 gap-2">
+            {[15, 30, 45].map((c) => (
+              <Choice key={c} active={cycles === c} onClick={() => setCycles(c)}>
+                {fa(c)} چرخه
+              </Choice>
+            ))}
+          </div>
+          <PrimaryButton onClick={checkProgram}>ثبت برنامه</PrimaryButton>
+        </div>
+      )}
+
+      {stage === "run" && (
+        <div className="space-y-3">
+          <Banner ok>واکنش آمادهٔ اجراست: ۹۵°C، ۵۸°C و ۷۲°C به مدت ۳۰ چرخه.</Banner>
+          <PrimaryButton onClick={run} disabled={running}>
+            {running ? "در حال اجرای چرخه‌ها…" : "شروع PCR"}
+          </PrimaryButton>
+        </div>
+      )}
+
+      {feedback && <Banner ok={feedback.ok}>{feedback.text}</Banner>}
+      {done && (
+        <p className="text-center text-[11px] font-semibold text-emerald-600">
+          این آزمایش را قبلاً کامل کرده‌اید؛ می‌توانید دوباره تمرین کنید.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  8) AGAROSE GEL ELECTROPHORESIS
+// ═══════════════════════════════════════════════════════════════════════════
+
+function GelSim({ done, onComplete }: SimProps) {
+  const [stage, setStage] = useState<"agar" | "load" | "run" | "read" | "done">("agar");
+  const [running, setRunning] = useState(false);
+  const [mistakes, setMistakes] = useState(0);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+
+  const score = Math.max(60, 100 - mistakes * 15);
+
+  const reset = () => {
+    setStage("agar");
+    setRunning(false);
+    setMistakes(0);
+    setFeedback(null);
+  };
+
+  const startRun = () => {
+    setRunning(true);
+    setFeedback(null);
+    timer.current = window.setTimeout(() => {
+      setRunning(false);
+      setStage("read");
+    }, 1400);
+  };
+
+  if (stage === "done") {
+    return (
+      <div className="space-y-3">
+        <Banner ok>الکتروفورز کامل شد؛ باند ۵۰۰ جفت‌بازی دورتر از چاهک حرکت کرده است.</Banner>
+        <DoneBanner score={score} onRestart={reset} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-cyan-50/60 p-4">
+        <div className="relative mx-auto h-32 w-full max-w-xs overflow-hidden rounded-xl border-2 border-slate-300 bg-cyan-100/70">
+          {Array.from({ length: 5 }, (_, i) => (
+            <span key={i} className="absolute top-2 h-2 w-6 rounded-sm bg-teal-800/70" style={{ left: `${8 + i * 19}%` }} />
+          ))}
+          {Array.from({ length: 5 }, (_, i) => {
+            const y = stage === "agar" || stage === "load" ? 0 : 18 + [12, 30, 46, 62, 38][i];
+            return (
+              <span
+                key={`b-${i}`}
+                className="absolute rounded-sm bg-violet-700/80 transition-all duration-700"
+                style={{ left: `${6 + i * 19}%`, top: `${y}px`, width: i === 0 ? "5%" : "7%", height: i === 0 ? 3 : 5, opacity: stage === "agar" || stage === "load" ? 0 : 1 }}
+              />
+            );
+          })}
+        </div>
+        <p className="mt-2 text-center text-[10.5px] text-slate-500">
+          {stage === "agar" ? "انتخاب درصد ژل" : stage === "load" ? "بارگذاری نمونه‌ها" : running ? "در حال حرکت باندها…" : "باندهای جدا شده"}
+        </p>
+      </div>
+
+      {stage === "agar" && (
+        <div className="space-y-3">
+          <StepTitle n={1}>درصد ژل آگارز برای قطعات ۵۰۰ تا ۳۰۰۰ جفت‌بازی</StepTitle>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { v: 0.8, ok: false },
+              { v: 1, ok: true },
+              { v: 2, ok: false },
+            ].map((o) => (
+              <Choice
+                key={o.v}
+                onClick={() => {
+                  if (o.ok) {
+                    setFeedback({ ok: true, text: "ژل ۱٪ برای قطعات ۵۰۰ تا ۳۰۰۰ جفت‌بازی مناسب است." });
+                    setStage("load");
+                  } else {
+                    setMistakes((m) => m + 1);
+                    setFeedback({ ok: false, text: o.v < 1 ? "ژل رقیق‌تر برای قطعات بزرگ است و باندهای کوچک جدا نمی‌شوند." : "ژل غلیظ‌تر برای قطعات کوچک است و حرکت باندها کند می‌شود." });
+                  }
+                }}
+              >
+                {fa(o.v)}٪ آگارز
+              </Choice>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {stage === "load" && (
+        <div className="space-y-3">
+          <StepTitle n={2}>ترتیب بارگذاری چاهک‌ها</StepTitle>
+          <p className="text-[11.5px] text-slate-600">کدام ترتیب برای خواندن اندازهٔ نمونه‌ها درست است؟</p>
+          <div className="grid gap-2">
+            {[
+              { label: "مارکر DNA در چاهک اول، نمونه‌ها در چاهک‌های بعدی", ok: true },
+              { label: "نمونه‌ها اول و مارکر در آخرین چاهک", ok: false },
+              { label: "همهٔ نمونه‌ها در یک چاهک", ok: false },
+            ].map((o) => (
+              <Choice
+                key={o.label}
+                onClick={() => {
+                  if (o.ok) {
+                    setFeedback({ ok: true, text: "درست است؛ مارکر کنار نمونه‌ها اندازهٔ قطعات را مشخص می‌کند." });
+                    setStage("run");
+                  } else {
+                    setMistakes((m) => m + 1);
+                    setFeedback({ ok: false, text: "برای مقایسهٔ اندازه‌ها به مارکر نیاز دارید و هر نمونه چاهک خودش را دارد." });
+                  }
+                }}
+              >
+                {o.label}
+              </Choice>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {stage === "run" && (
+        <div className="space-y-3">
+          <StepTitle n={3}>تنظیم ولتاژ و زمان</StepTitle>
+          <div className="grid gap-2">
+            {[
+              { label: "۱۰۰ ولت به مدت ۳۵ دقیقه", ok: true },
+              { label: "۲۰۰ ولت به مدت ۲۰ دقیقه (سریع)", ok: false },
+              { label: "۲۰ ولت به مدت ۱۰ دقیقه", ok: false },
+            ].map((o) => (
+              <Choice
+                key={o.label}
+                disabled={running}
+                onClick={() => {
+                  if (o.ok) {
+                    setFeedback({ ok: true, text: "ولتاژ ۱۰۰ ولت و ۳۵ دقیقه برای ژل ۱٪ مناسب است." });
+                    startRun();
+                  } else {
+                    setMistakes((m) => m + 1);
+                    setFeedback({ ok: false, text: o.label.startsWith("۲۰۰") ? "ولتاژ زیاد ژل را داغ می‌کند و باندها پهن و خراب می‌شوند." : "ولتاژ و زمان کم است؛ باندها از چاهک بیرون نمی‌آیند." });
+                  }
+                }}
+              >
+                {o.label}
+              </Choice>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {stage === "read" && (
+        <div className="space-y-3">
+          <Banner ok>باند قطعهٔ ناشناس دورتر از باند ۱۵۰۰ جفت‌بازی مارکر حرکت کرده است.</Banner>
+          <StepTitle n={4}>تخمین اندازهٔ قطعه</StepTitle>
+          <p className="text-[11.5px] text-slate-600">قطعهٔ کوچک‌تر کدام است؟</p>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "۳۰۰۰ جفت‌بازی", ok: false },
+              { label: "۵۰۰ جفت‌بازی", ok: true },
+              { label: "۱۵۰۰ جفت‌بازی", ok: false },
+            ].map((o) => (
+              <Choice
+                key={o.label}
+                onClick={() => {
+                  if (o.ok) {
+                    setFeedback({ ok: true, text: "درست است؛ قطعات کوچک‌تر سریع‌تر در ژل حرکت می‌کنند و دورتر می‌روند." });
+                    setStage("done");
+                    onComplete(score);
+                  } else {
+                    setMistakes((m) => m + 1);
+                    setFeedback({ ok: false, text: "هرچه قطعه کوچک‌تر باشد، سریع‌تر حرکت می‌کند و به چاهک نزدیک‌تر است؟ نه، دورتر می‌رود." });
+                  }
+                }}
+              >
+                {o.label}
+              </Choice>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {feedback && <Banner ok={feedback.ok}>{feedback.text}</Banner>}
+      {done && (
+        <p className="text-center text-[11px] font-semibold text-emerald-600">
+          این آزمایش را قبلاً کامل کرده‌اید؛ می‌توانید دوباره تمرین کنید.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  9) MICROPIPETTE
+// ═══════════════════════════════════════════════════════════════════════════
+
+function PipetteSim({ done, onComplete }: SimProps) {
+  const [stage, setStage] = useState<"select" | "set" | "aspirate" | "done">("select");
+  const [volume, setVolume] = useState(100);
+  const [mistakes, setMistakes] = useState(0);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const score = Math.max(60, 100 - mistakes * 15);
+  const TARGET = 250;
+
+  const reset = () => {
+    setStage("select");
+    setVolume(100);
+    setMistakes(0);
+    setFeedback(null);
+  };
+
+  if (stage === "done") {
+    return <DoneBanner score={score} onRestart={reset} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-center gap-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-emerald-50/60 p-4">
+        <div className="flex flex-col items-center">
+          <div className="h-6 w-8 rounded-t-lg bg-sky-500" />
+          <div className="relative h-24 w-5 rounded-md border border-slate-300 bg-white">
+            <span className="absolute inset-x-0 top-1/2 h-px bg-slate-300" />
+            <span className="absolute inset-x-0 top-1/4 h-px bg-slate-200" />
+            <span className="absolute inset-x-0 top-3/4 h-px bg-slate-200" />
+          </div>
+          <div className="h-7 w-2.5 bg-slate-300" />
+          <div className="h-0 w-0 border-x-[6px] border-t-[16px] border-x-transparent border-t-amber-400" />
+        </div>
+        <div className="text-center">
+          <div className="rounded-xl bg-slate-800 px-3 py-2 font-mono text-[15px] font-extrabold text-emerald-300">{fa(volume)} µL</div>
+          <p className="mt-1 text-[10px] text-slate-500">حجم تنظیم‌شده روی پیپت</p>
+        </div>
+      </div>
+
+      {stage === "select" && (
+        <div className="space-y-3">
+          <StepTitle n={1}>برداشتن ۲۵۰ میکرولیتر — کدام پیپت؟</StepTitle>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "P20", range: "۲ تا ۲۰ µL", ok: false },
+              { label: "P200", range: "۲۰ تا ۲۰۰ µL", ok: false },
+              { label: "P1000", range: "۱۰۰ تا ۱۰۰۰ µL", ok: true },
+            ].map((o) => (
+              <Choice
+                key={o.label}
+                onClick={() => {
+                  if (o.ok) {
+                    setFeedback({ ok: true, text: "P1000 برای ۲۵۰ میکرولیتر مناسب است." });
+                    setStage("set");
+                  } else {
+                    setMistakes((m) => m + 1);
+                    setFeedback({ ok: false, text: `${o.label} فقط ${o.range} را دقیق می‌گیرد؛ ۲۵۰ میکرولیتر از محدودهٔ آن بیرون است.` });
+                  }
+                }}
+              >
+                <span className="block">{o.label}</span>
+                <span className="mt-0.5 block text-[10px] opacity-70">{o.range}</span>
+              </Choice>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {stage === "set" && (
+        <div className="space-y-3">
+          <StepTitle n={2}>تنظیم دقیق حجم روی ۲۵۰ میکرولیتر</StepTitle>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => { setVolume((v) => Math.max(100, v - 10)); setFeedback(null); }}
+              className="flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              aria-label="کم کردن"
+            >
+              <Minus className="size-4" />
+            </button>
+            <span dir="ltr" className="w-20 text-center font-mono text-[15px] font-extrabold text-slate-800">{fa(volume)} µL</span>
+            <button
+              type="button"
+              onClick={() => { setVolume((v) => Math.min(1000, v + 10)); setFeedback(null); }}
+              className="flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              aria-label="زیاد کردن"
+            >
+              <Plus className="size-4" />
+            </button>
+          </div>
+          <PrimaryButton
+            onClick={() => {
+              if (Math.abs(volume - TARGET) <= 5) {
+                setFeedback({ ok: true, text: "حجم دقیق تنظیم شد؛ سرسمپلر را محکم ببندید." });
+                setStage("aspirate");
+              } else {
+                setMistakes((m) => m + 1);
+                setFeedback({ ok: false, text: "حجم هنوز با ۲۵۰ میکرولیتر فاصله دارد." });
+              }
+            }}
+          >
+            ثبت حجم
+          </PrimaryButton>
+        </div>
+      )}
+
+      {stage === "aspirate" && (
+        <div className="space-y-3">
+          <StepTitle n={3}>روش درست برداشتن مایع</StepTitle>
+          <div className="grid gap-2">
+            {[
+              { label: "پیستون تا توقف اول، فرو بردن نوک، رها کردن آرام", ok: true },
+              { label: "پیستون تا توقف دوم، رها کردن سریع در هوا", ok: false },
+              { label: "فشردن پیستون بعد از بیرون آوردن نوک از مایع", ok: false },
+            ].map((o) => (
+              <Choice
+                key={o.label}
+                onClick={() => {
+                  if (o.ok) {
+                    setStage("done");
+                    onComplete(score);
+                  } else {
+                    setMistakes((m) => m + 1);
+                    setFeedback({ ok: false, text: "برای برداشتن دقیق، پیستون تا توقف اول کافی است و باید نوک را در مایع نگه دارید." });
+                  }
+                }}
+              >
+                {o.label}
+              </Choice>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {feedback && <Banner ok={feedback.ok}>{feedback.text}</Banner>}
+      {done && (
+        <p className="text-center text-[11px] font-semibold text-emerald-600">
+          این آزمایش را قبلاً کامل کرده‌اید؛ می‌توانید دوباره تمرین کنید.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 //  DISPATCHER
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1210,6 +1731,8 @@ export function StationSimulator({ id, done, onComplete }: { id: StationId } & S
       return <PhCalibrationSim done={done} onComplete={onComplete} />;
     case "saline":
       return <SalinePrepSim done={done} onComplete={onComplete} />;
+    case "pcr":
+      return <PcrSim done={done} onComplete={onComplete} />;
     case "centrifuge":
       return <CentrifugeSim done={done} onComplete={onComplete} />;
     case "cellcount":
@@ -1218,5 +1741,9 @@ export function StationSimulator({ id, done, onComplete }: { id: StationId } & S
       return <BradfordSim done={done} onComplete={onComplete} />;
     case "microscope":
       return <MicroscopeSim done={done} onComplete={onComplete} />;
+    case "pipette":
+      return <PipetteSim done={done} onComplete={onComplete} />;
+    case "gel":
+      return <GelSim done={done} onComplete={onComplete} />;
   }
 }

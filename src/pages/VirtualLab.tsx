@@ -128,6 +128,7 @@ import { FastaCsvTool, FastaJsonTool, FastaGenBankTool } from "@/components/lab/
 import { VirtualMicroscopeTool } from "@/components/lab/VirtualMicroscope";
 
 import Lab3D from "@/components/lab/three-d-lab/Lab3D";
+import { LabErrorBoundary } from "@/components/lab/three-d-lab/LabErrorBoundary";
 import { SdsPageTool, WesternBlotTool, ProteinAssayTool } from "@/components/lab/ProteinLabTools";
 import { FermentationTool } from "@/components/lab/FermentationTools";
 import { ColonyCountTool } from "@/components/lab/ColonyCountTool";
@@ -1919,10 +1920,12 @@ export default function VirtualLab() {
                     <h2 className="text-[19px] font-extrabold tracking-tight text-slate-900">آزمایشگاه سه‌بعدی</h2>
                     <p className="mt-1 text-[12px] text-slate-500">
                       داخل آزمایشگاه سه‌بعدی راه برو، پشت هر تجهیزات بایست و آزمایش را با دست خودت انجام بده —
-                      کالیبراسیون pH، ساخت سالین، سانتریفیوژ، شمارش سلول، برادفورد و میکروسکوپ.
+                      کالیبراسیون pH، ساخت سالین، PCR، سانتریفیوژ، شمارش سلول، برادفورد، میکروسکوپ، میکروپیپت و الکتروفورز ژل.
                     </p>
                   </div>
-                  <Lab3D />
+                  <LabErrorBoundary>
+                    <Lab3D />
+                  </LabErrorBoundary>
                 </section>
               )}
 

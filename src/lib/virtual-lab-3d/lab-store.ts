@@ -3,10 +3,13 @@ import { create } from "zustand";
 export type StationId =
   | "ph"
   | "saline"
+  | "pcr"
   | "centrifuge"
   | "cellcount"
   | "bradford"
-  | "microscope";
+  | "microscope"
+  | "pipette"
+  | "gel";
 
 export interface StationProgress {
   done: boolean;
