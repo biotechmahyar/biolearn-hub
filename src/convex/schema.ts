@@ -2113,6 +2113,37 @@ const schema = defineSchema(
       .index("by_user", ["userId"])
       .index("by_user_course", ["userId", "courseSlug"]),
 
+    // ── Genova Beta Bot (standalone Telegram bot) ──────────────────────────
+    betaBotUsers: defineTable({
+      telegramId: NUM(),
+      firstName: OPT(STR()),
+      username: OPT(STR()),
+      credits: NUM(),               // toman credit balance
+      subscriptionExpiresAt: OPT(NUM()), // unix ms; gift 100k sub
+      referredBy: OPT(NUM()),       // referrer telegramId
+      referralCode: STR(),          // own referral code (telegramId-based)
+      channelMember: BOOL(),        // member of genova_iaut
+      dailyAiDate: STR(),           // YYYY-MM-DD Tehran
+      dailyAiCount: NUM(),
+      dailyMsgDate: STR(),
+      dailyMsgCount: NUM(),
+      purchasedAiMessages: NUM(),   // messages bought with credit
+      isAdmin: BOOL(),              // bot admin
+      createdAt: NUM(),
+      updatedAt: NUM(),
+    }).index("by_telegramId", ["telegramId"]),
+    betaBotMessages: defineTable({
+      telegramId: NUM(),
+      text: STR(),
+      createdAt: NUM(),
+    }).index("by_telegramId", ["telegramId"]),
+    betaBotPending: defineTable({
+      telegramId: NUM(),
+      kind: STR(),
+      payload: OPT(v.any()),
+      createdAt: NUM(),
+    }).index("by_telegramId", ["telegramId"]),
+
   },
   {
     schemaValidation: false,

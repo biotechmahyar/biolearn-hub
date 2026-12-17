@@ -255,3 +255,13 @@ When using convex, make sure:
 - This includes importing generated files like `@/convex/_generated/server`, `@/convex/_generated/api`
 - Remember to import functions like useQuery, useMutation, useAction, etc. from `convex/react`
 - NEVER have return type validators.
+
+## Browserless example
+
+`scripts/browserless-example.mjs` connects to Browserless with `playwright-core` and loads `https://example.com/` in a remote Chromium browser.
+
+1. Create an API token in the [Browserless dashboard](https://browserless.io/account/).
+2. Set `BROWSERLESS_TOKEN` in `.env.local` (see `.env.example`) or export it in your shell.
+3. Run `bun run browserless:example`.
+
+To check a different public page, set `BROWSERLESS_TARGET_URL` before running the script.

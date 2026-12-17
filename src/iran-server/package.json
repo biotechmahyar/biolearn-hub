@@ -3,18 +3,21 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts",
+    "dev": "tsx watch --import ./src/instrumentation.ts src/main.ts",
+    "start": "tsx --import ./src/instrumentation.ts src/main.ts",
     "build": "tsc --noEmit"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",
-    "hono": "^4.7.0",
-    "drizzle-orm": "^0.38.0",
-    "postgres": "^3.4.0",
+    "@opentelemetry/auto-instrumentations-node": "0.84.1",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.302.0",
+    "@opentelemetry/sdk-node": "0.302.0",
     "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.0",
+    "drizzle-orm": "^0.38.0",
+    "hono": "^4.7.0",
     "jsonwebtoken": "^9.0.2",
-    "dotenv": "^16.4.0"
+    "postgres": "^3.4.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

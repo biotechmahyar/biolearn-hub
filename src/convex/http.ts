@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { auth } from "./auth";
 import { handleTelegramWebhook } from "./telegramWebhook";
+import { handleBetaWebhook } from "./betaBotWebhook";
 import { handleBaleWebhook } from "./baleWebhook";
 import { handleSyncData, handleSyncPush } from "./syncData";
 
@@ -14,6 +15,13 @@ http.route({
   path: "/telegram/webhook",
   method: "POST",
   handler: handleTelegramWebhook,
+});
+
+// ── Genova Beta Bot Webhook ───────────────────────────────────────────────
+http.route({
+  path: "/telegram/beta/webhook",
+  method: "POST",
+  handler: handleBetaWebhook,
 });
 
 // ── Bale Bot Webhook ─────────────────────────────────────────────────────────

@@ -447,12 +447,12 @@ export function MarkdownMessage({ content, className }: { content: string; class
   const blocks = useMemo(() => parseBlocks(content ?? ""), [content]);
 
   return (
-    // `dir="auto"` keeps bidi ordering right for English answers while the
-    // explicit `text-right` still pins every answer to the right edge.
+    // RTL by default: Persian answers read from the right edge. Code and URLs
+    // inside set their own `dir="ltr"`.
     <div
-      dir="auto"
+      dir="rtl"
       className={cn(
-        "min-w-0 text-right text-[14.5px] leading-8 [overflow-wrap:anywhere] sm:text-[15px]",
+        "min-w-0 max-w-full text-right text-[14.5px] leading-8 break-words [overflow-wrap:anywhere] sm:text-[15px]",
         className,
       )}
     >

@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { panelForRole, ROLE_LABEL } from "@/components/RoleGate";
 import { Dna } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useSettings } from "@/lib/settings";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -123,6 +124,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           {/* Theme toggle */}
           <button
             onClick={() => setTheme(isDark ? "light" : "dark")}

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getCurrentUser } from "./users";
+import { internal } from "./_generated/api";
 
 // fetch a doc by string id with loose typing (ids arrive from the client)
 const getDoc = async (ctx: any, id: string) => (await ctx.db.get(id)) as any;
@@ -177,6 +178,23 @@ export const purchase = mutation({
         });
       }
     }
+
+    await ctx.scheduler.runAfter(0, internal.webhooks.send, {
+      eventType: "order.created",
+      payload: {
+        orderId,
+        invoiceNumber,
+        userId: user._id,
+        total,
+        items: lineItems.map((item) => ({
+          type: item.type,
+          refId: item.refId,
+          title: item.title,
+          price: item.price,
+        })),
+        createdAt: Date.now(),
+      },
+    });
 
     return await ctx.db.get(orderId);
   },

@@ -6,7 +6,7 @@
  * the reporting window and the exported report, and each tool carries its own
  * specialist brief (how to run it, what it returns, related tools).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "convex/react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -126,6 +126,8 @@ import { CodonAnalysisTool, BackTranslationTool } from "@/components/lab/CodonTo
 import { PairwiseAlignTool, SimilarityCalculatorTool } from "@/components/lab/AlignmentTools";
 import { FastaCsvTool, FastaJsonTool, FastaGenBankTool } from "@/components/lab/FormatConvertTools";
 import { VirtualMicroscopeTool } from "@/components/lab/VirtualMicroscope";
+
+const Lab3D = lazy(() => import("@/components/lab/three-d-lab/Lab3D"));
 import { SdsPageTool, WesternBlotTool, ProteinAssayTool } from "@/components/lab/ProteinLabTools";
 import { FermentationTool } from "@/components/lab/FermentationTools";
 import { ColonyCountTool } from "@/components/lab/ColonyCountTool";
@@ -471,6 +473,7 @@ const ACCENT: Record<
 
 type WorkspaceView =
   | "overview"
+  | "lab3d"
   | "experiments"
   | "run"
   | "protocols"
@@ -485,6 +488,7 @@ type ViewId = WorkspaceView | ToolId | "research-library" | "research-article" |
 
 const WORKSPACE_ITEMS: { id: WorkspaceView; label: string; icon: typeof Dna }[] = [
   { id: "overview", label: "نمای کلی", icon: Layers },
+  { id: "lab3d", label: "آزمایشگاه سه‌بعدی", icon: Boxes },
   { id: "experiments", label: "آزمایش‌ها", icon: FlaskConical },
   { id: "protocols", label: "پروتکل‌ها و ابزارها", icon: ListChecks },
   { id: "flies", label: "مگس‌های من", icon: Bug },
@@ -1908,6 +1912,28 @@ export default function VirtualLab() {
               )}
 
               {/* ───────────── EXPERIMENTS ───────────── */}
+              {/* ───────────── 3D LAB ───────────── */}
+              {view === "lab3d" && (
+                <section>
+                  <div className="mb-3">
+                    <h2 className="text-[19px] font-extrabold tracking-tight text-slate-900">آزمایشگاه سه‌بعدی</h2>
+                    <p className="mt-1 text-[12px] text-slate-500">
+                      داخل آزمایشگاه سه‌بعدی راه برو، پشت هر تجهیزات بایست و آزمایش را با دست خودت انجام بده —
+                      کالیبراسیون pH، ساخت سالین، سانتریفیوژ، شمارش سلول، برادفورد و میکروسکوپ.
+                    </p>
+                  </div>
+                  <Suspense
+                    fallback={
+                      <div className="flex h-[78vh] min-h-[580px] items-center justify-center rounded-3xl border border-emerald-900/10 bg-slate-950 text-[12.5px] font-semibold text-emerald-200">
+                        در حال بارگذاری آزمایشگاه سه‌بعدی…
+                      </div>
+                    }
+                  >
+                    <Lab3D />
+                  </Suspense>
+                </section>
+              )}
+
               {view === "experiments" && (
                 <section>
                   <h2 className="text-[19px] font-extrabold tracking-tight text-slate-900">آزمایش‌های هدایت‌شده</h2>
@@ -2533,6 +2559,7 @@ export default function VirtualLab() {
                         className="mt-2 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] text-slate-700 outline-none focus:border-emerald-400"
                       >
                         <option value="overview">نمای کلی</option>
+                        <option value="lab3d">آزمایشگاه سه‌بعدی</option>
                         {TOOLS.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.title}

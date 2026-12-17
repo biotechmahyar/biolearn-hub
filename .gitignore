@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local env files (keys stay out of the repo)
+.env
+!.env.example
+.env.local
+
+# Weglot
+public/translations/
+src/weglot/metadata-*/
+src/weglot/*.log

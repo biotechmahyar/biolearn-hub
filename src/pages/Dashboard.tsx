@@ -599,7 +599,7 @@ function Overview({ onNavigate }: { onNavigate: (t: TabKey) => void }) {
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <button type="button" onClick={() => onNavigate("courses")} className="group flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 text-right transition-colors hover:border-primary/35 hover:bg-primary/5">
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><BookOpen className="size-4" /></span>
           <span className="min-w-0 flex-1"><span className="block text-xs font-extrabold">ادامه مسیر یادگیری</span><span className="block truncate text-[10px] text-muted-foreground">دوره‌ها و درس‌های من</span></span>
@@ -613,6 +613,11 @@ function Overview({ onNavigate }: { onNavigate: (t: TabKey) => void }) {
         <button type="button" onClick={() => onNavigate("academyPath")} className="group flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 text-right transition-colors hover:border-emerald-500/35 hover:bg-emerald-500/5">
           <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500"><Route className="size-4" /></span>
           <span className="min-w-0 flex-1"><span className="block text-xs font-extrabold">مسیر آکادمی</span><span className="block truncate text-[10px] text-muted-foreground">حرکت مرحله‌به‌مرحله</span></span>
+          <ChevronLeft className="size-4 text-muted-foreground transition-transform group-hover:-translate-x-1" />
+        </button>
+        <button type="button" onClick={() => onNavigate("genotab")} className="group flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 text-right transition-colors hover:border-sky-500/35 hover:bg-sky-500/5">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500"><Sparkles className="size-4" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-xs font-extrabold">ژن‌آموز</span><span className="block truncate text-[10px] text-muted-foreground">یادگیری تعاملی زیست</span></span>
           <ChevronLeft className="size-4 text-muted-foreground transition-transform group-hover:-translate-x-1" />
         </button>
       </div>

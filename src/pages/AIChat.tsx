@@ -399,7 +399,7 @@ function PromptChips({
   // The list is rendered twice so the -50%/+50% loop never shows a gap.
   const track = [...items, ...items];
   return (
-    <div className="genova-marquee">
+    <div className="genova-marquee w-full max-w-full min-w-0">
       <div className="genova-marquee__track flex w-max items-center gap-1.5 py-0.5">
         {track.map((p, i) => (
           <button
@@ -430,9 +430,9 @@ const SavedPromptsRows = memo(function SavedPromptsRows({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5, delay: 0.12 }}
-      className="w-full max-w-2xl space-y-1"
+      className="w-full min-w-0 max-w-full space-y-1 sm:max-w-2xl"
     >
-      <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+      <p className="flex items-center justify-center gap-1.5 px-2 text-center text-[11px] font-semibold text-muted-foreground">
         <Lightbulb className="size-3.5" />
         پرامپت‌های آماده — روی هرکدام کلیک کن
       </p>
@@ -458,17 +458,17 @@ const EmptyHero = memo(function EmptyHero({ firstName }: { firstName: string }) 
     <>
       {/* `scale-75` is a real Tailwind step; the previous `scale-80` was not,
           so the orb never actually shrank on phones and got clipped. */}
-      <div className="scale-[0.62] sm:scale-75 md:scale-100">
+      <div className="max-w-full scale-[0.62] overflow-visible sm:scale-75 md:scale-100">
         <AssistantOrb thinking={false} compact />
       </div>
-      <div className="-mt-2 text-center sm:-mt-1">
-        <h2 className="bg-gradient-to-l from-primary via-primary to-primary/60 bg-clip-text text-xl font-black text-transparent sm:text-4xl">
+      <div className="-mt-2 w-full min-w-0 max-w-full px-1 text-center sm:-mt-1">
+        <h2 className="break-words bg-gradient-to-l from-primary via-primary to-primary/60 bg-clip-text text-xl font-black leading-tight text-transparent sm:text-4xl">
           سلام، {firstName}
         </h2>
-        <p className="mt-1.5 text-[15px] font-bold text-foreground sm:mt-2 sm:text-xl">
+        <p className="mt-1.5 break-words text-[15px] font-bold leading-7 text-foreground sm:mt-2 sm:text-xl">
           چطور می‌توانم کمکت کنم؟
         </p>
-        <p className="mx-auto mt-2 max-w-md text-[12px] leading-6 text-muted-foreground sm:mt-2.5 sm:text-[13px] sm:leading-7">
+        <p className="mx-auto mt-2 max-w-md break-words text-[12px] leading-6 text-muted-foreground sm:mt-2.5 sm:text-[13px] sm:leading-7">
           دربارهٔ زیست‌شناسی، ژنتیک، میکروبیولوژی و برنامهٔ درسی‌ات بپرس؛ پاسخ‌ها همراه با
           توضیح مرحله‌به‌مرحبه و منابع پیشنهادی ارائه می‌شود.
         </p>
@@ -499,28 +499,27 @@ const MessageBubble = memo(function MessageBubble({
   }, [content]);
 
   return (
-    // `dir="ltr"` on the row makes placement independent of the page's RTL
-    // direction: the user's bubble is pinned to the left edge and the
-    // assistant's to the right. Text direction inside each bubble is set
-    // separately. No avatars: on narrow phones the extra 36px squeezed the
-    // bubble and pushed long words against the edge.
-    <div dir="ltr" className={cn("flex w-full", isUser ? "justify-start" : "justify-end")}>
+    // The whole chat is RTL: the user's bubble sits on the right edge
+    // (start) and the assistant's on the left (end). No avatars: on narrow
+    // phones the extra 36px squeezed the bubble and pushed long words
+    // against the edge.
+    <div dir="rtl" className={cn("flex w-full min-w-0", isUser ? "justify-start" : "justify-end")}>
       <div className="flex min-w-0 max-w-[92%] items-start sm:max-w-[80%]">
-        <div className="flex min-w-0 flex-col items-start gap-1">
+        <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
           <div
             className={cn(
               // `break-words` + `overflow-wrap:anywhere` keep long tokens
               // (URLs, Latin gene names, base sequences) inside the bubble.
-              "min-w-0 max-w-full break-words rounded-[22px] px-3.5 py-2.5 text-[14.5px] leading-8 sm:px-4 sm:py-3 sm:text-[15px]",
+              "min-w-0 max-w-full break-words rounded-[22px] px-3.5 py-2.5 text-right text-[14.5px] leading-8 sm:px-4 sm:py-3 sm:text-[15px]",
               isUser
-                ? "rounded-bl-md bg-primary text-primary-foreground"
-                : "rounded-br-md border border-border bg-card text-foreground shadow-[0_1px_2px_rgba(2,24,17,0.04)]",
+                ? "rounded-br-md bg-primary text-primary-foreground"
+                : "rounded-bl-md border border-border bg-card text-foreground shadow-[0_1px_2px_rgba(2,24,17,0.04)]",
             )}
           >
             {isUser ? (
               <p
-                dir="auto"
-                className="whitespace-pre-wrap text-left break-words [overflow-wrap:anywhere]"
+                dir="rtl"
+                className="whitespace-pre-wrap break-words text-right [overflow-wrap:anywhere]"
               >
                 {content}
               </p>
@@ -534,7 +533,7 @@ const MessageBubble = memo(function MessageBubble({
               type="button"
               dir="rtl"
               onClick={copy}
-              className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               title="کپی پاسخ"
             >
               {copied ? (
@@ -564,7 +563,7 @@ const MessageThread = memo(function MessageThread({
   endRef: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div className="space-y-3.5 py-1 sm:space-y-6 sm:py-2">
+    <div dir="rtl" className="w-full min-w-0 space-y-3.5 py-1 text-right sm:space-y-6 sm:py-2">
       {messages === undefined && (
         <div className="flex justify-center py-12">
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -574,8 +573,9 @@ const MessageThread = memo(function MessageThread({
         <MessageBubble key={m._id} role={m.role} content={m.content ?? ""} />
       ))}
       {(isSending || isWaiting) && (
-        <div className="flex justify-start">
-          <div className="flex items-center gap-2 rounded-[22px] rounded-br-md border border-border bg-card px-3.5 py-2.5 text-[12.5px] text-muted-foreground sm:px-4 sm:py-3 sm:text-[13px]">
+        /* Assistant side = opposite of the user bubble (left in RTL). */
+        <div dir="rtl" className="flex w-full justify-end" role="status" aria-live="polite">
+          <div className="flex items-center gap-2 rounded-[22px] rounded-bl-md border border-border bg-card px-3.5 py-2.5 text-[12.5px] text-muted-foreground sm:px-4 sm:py-3 sm:text-[13px]">
             <span className="flex gap-1">
               <span className="inline-block size-1.5 animate-bounce rounded-full bg-primary [animation-delay:0ms]" />
               <span className="inline-block size-1.5 animate-bounce rounded-full bg-primary [animation-delay:150ms]" />
@@ -585,7 +585,7 @@ const MessageThread = memo(function MessageThread({
           </div>
         </div>
       )}
-      <div ref={endRef} />
+      <div ref={endRef} className="h-1 scroll-mb-6" />
     </div>
   );
 });
@@ -744,9 +744,9 @@ export default function AIChat() {
     const end = messagesEndRef.current;
     if (!end) return;
     end.scrollIntoView({ behavior: "smooth", block: "end" });
-    const settle = window.setTimeout(() => end.scrollIntoView({ block: "end" }), 180);
+    const settle = window.setTimeout(() => end.scrollIntoView({ block: "end" }), 220);
     return () => window.clearTimeout(settle);
-  }, [messages, isSending]);
+  }, [messages, isSending, selectedConvo]);
 
   const activeModel = useMemo(
     () => activeModels.find((m: any) => m._id === selectedModelId) ?? null,
@@ -979,7 +979,7 @@ export default function AIChat() {
 
   return (
     <div
-      className="flex h-screen w-full max-w-full overflow-hidden bg-background [@supports(height:100dvh)]:h-dvh"
+      className="flex h-screen w-full min-w-0 max-w-full overflow-hidden bg-background [@supports(height:100dvh)]:h-dvh"
       style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
       dir="rtl"
     >
@@ -1220,8 +1220,8 @@ export default function AIChat() {
       )}
 
       {/* ── Main ────────────────────────────────────────────── */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-1.5 border-b border-border px-2.5 pt-[env(safe-area-inset-top)] sm:h-[calc(4rem+env(safe-area-inset-top))] sm:gap-2 sm:px-4">
+      <div className="flex w-full min-w-0 max-w-full flex-1 flex-col">
+        <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full min-w-0 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border px-2.5 pt-[env(safe-area-inset-top)] sm:h-[calc(4rem+env(safe-area-inset-top))] sm:gap-2 sm:px-4">
           <Button
             variant="ghost"
             size="icon"
@@ -1241,9 +1241,9 @@ export default function AIChat() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="h-10 min-w-0 gap-1.5 rounded-2xl px-2.5 sm:gap-2 sm:px-3">
-                <Sparkles className="size-4 shrink-0 text-primary" />
-                <span className="max-w-[76px] truncate text-[12px] sm:max-w-[140px] sm:text-sm">
+              <Button variant="outline" className="h-10 min-w-0 shrink gap-1.5 rounded-2xl px-2.5 sm:gap-2 sm:px-3">
+                <Sparkles className="hidden size-4 shrink-0 text-primary sm:block" />
+                <span className="max-w-[92px] truncate text-[12px] sm:max-w-[140px] sm:text-sm">
                   {effectiveModel?.name ?? "مدل پیش‌فرض"}
                   {!activeModel && effectiveModel ? (
                     <span className="hidden sm:inline"> (پیش‌فرض)</span>
@@ -1358,16 +1358,16 @@ export default function AIChat() {
         </header>
 
         {/* Messages / hero */}
-        <ScrollArea className="min-h-0 flex-1 overscroll-contain">
-          <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-3 pb-4 pt-3 sm:px-6 sm:py-6">
+        <ScrollArea className="min-h-0 w-full min-w-0 flex-1 overflow-hidden overscroll-contain">
+          <div className="mx-auto flex min-h-full w-full min-w-0 max-w-full flex-col px-3 pb-6 pt-3 sm:max-w-4xl sm:px-6 sm:pb-8 sm:pt-6">
             {!selectedConvo ? (
               /* `my-auto` instead of `justify-center`: when the hero is taller
                  than a phone viewport, `justify-center` pushes the top (the orb
                  and the greeting) outside the scroll area where it cannot be
                  reached. Auto margins collapse to 0 in exactly that case, so the
                  whole hero stays scrollable. */
-              <div className="flex flex-1 flex-col items-center gap-3 sm:justify-center sm:gap-4">
-                <div className="my-auto flex flex-col items-center gap-3 py-2 sm:gap-4">
+              <div className="flex w-full min-w-0 max-w-full flex-1 flex-col items-center gap-3 sm:justify-center sm:gap-4">
+                <div className="my-auto flex w-full min-w-0 max-w-full flex-col items-center gap-3 py-2 sm:gap-4">
                   <EmptyHero firstName={firstName} />
 
                   {/* Two slow RTL rows of saved prompts, right under the greeting */}
