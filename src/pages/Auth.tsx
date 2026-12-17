@@ -33,14 +33,39 @@ import { authApi } from "@/lib/apiClient";
 // forever. After this timeout the user gets a clear message and can retry.
 const AUTH_TIMEOUT_MS = 20000;
 function withTimeout<T>(promise: Promise<T>, ms = AUTH_TIMEOUT_MS): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error("AUTH_TIMEOUT")), ms),
-    ),
-  ]);
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("AUTH_TIMEOUT")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 const CONNECTION_ERROR = "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+
+// Team members often type a short username (like `admin`) instead of the full
+// email. Expand it to the real account email(s) and try them in order.
+const LOGIN_ALIASES: Record<string, string> = {
+  admin: "admin@genova.com",
+  administrator: "admin@genova.com",
+  "ادمین": "admin@genova.com",
+  "مدیر": "admin@genova.com",
+};
+function loginEmailCandidates(raw: string): string[] {
+  const id = raw.trim().toLowerCase();
+  if (!id) return [];
+  if (id.includes("@")) return [id];
+  const list: string[] = [];
+  if (LOGIN_ALIASES[id]) list.push(LOGIN_ALIASES[id]);
+  list.push(`${id}@genova.com`, `${id}@genova.team`);
+  return Array.from(new Set(list));
+}
 
 declare global {
   interface Window {
@@ -82,6 +107,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Safety net: never leave the loading overlay stuck after the auth step
+  // changes (e.g. once the OTP email has been sent).
+  useEffect(() => {
+    setIsLoading(false);
+  }, [step]);
+
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
       // Compute redirect inside the effect so user is always up-to-date
@@ -99,7 +130,6 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       const formData = new FormData(event.currentTarget);
       await withTimeout(signIn("email-otp", formData));
       setStep({ email: formData.get("email") as string });
-      setIsLoading(false);
     } catch (error: any) {
       console.error("Email sign-in error:", error);
       const msg = error?.message || "";
@@ -114,6 +144,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       } else {
         setError("ارسال کد ناموفق بود. لطفاً دوباره تلاش کنید.");
       }
+      setIsLoading(false);
+    } finally {
       setIsLoading(false);
     }
   };
@@ -130,8 +162,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       console.error("OTP verification error:", error);
       const msg = error instanceof Error ? error.message : "";
       setError(msg.includes("AUTH_TIMEOUT") ? CONNECTION_ERROR : "کد واردشده صحیح نیست. دوباره بررسی کنید.");
-      setIsLoading(false);
       setOtp("");
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -141,21 +174,53 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
+      const identifier = String(formData.get("email") ?? "").trim();
+      const password = String(formData.get("password") ?? "");
+      if (!identifier || !password) {
+        setError("ایمیل (یا نام کاربری) و رمز عبور را وارد کنید.");
+        return;
+      }
       if (isIran) {
         // Iran mode: use local JWT auth
-        const email = formData.get("email") as string;
-        const password = formData.get("password") as string;
-        const res = await withTimeout(authApi.login(email, password));
+        const res = await withTimeout(authApi.login(identifier, password));
         if (res.ok) {
           navigate(getRedirect());
         } else {
           setError(res.error || "ورود ناموفق بود.");
         }
       } else {
-        // Global mode: use Convex auth
-        const res = await withTimeout(signIn("password", formData));
-        if (res.signingIn) {
-          navigate(getRedirect());
+        // Global mode: use Convex auth. Try the email, or expand a short
+        // username (`admin` → admin@genova.com) to its account email.
+        const candidates = loginEmailCandidates(identifier);
+        let lastError: unknown = null;
+        let connectionFailed = false;
+        for (const email of candidates) {
+          try {
+            const res = await withTimeout(
+              signIn("password", { email, password, flow: "signIn" }),
+            );
+            if (res?.signingIn) {
+              navigate(getRedirect());
+              return;
+            }
+          } catch (err) {
+            lastError = err;
+            const msg = err instanceof Error ? err.message : "";
+            if (msg.includes("AUTH_TIMEOUT") || /fetch|network|failed to/i.test(msg)) {
+              connectionFailed = true;
+              break;
+            }
+          }
+        }
+        if (connectionFailed) {
+          setError(CONNECTION_ERROR);
+        } else {
+          const rawMsg = lastError instanceof Error ? lastError.message : "";
+          if (rawMsg.includes("AUTH_TIMEOUT") || /fetch|network|failed to/i.test(rawMsg)) {
+            setError(CONNECTION_ERROR);
+          } else {
+            setError("ایمیل/نام کاربری یا رمز عبور درست نیست. دوباره بررسی کنید.");
+          }
         }
       }
     } catch (error) {
@@ -191,6 +256,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       console.error("Google sign-in error:", err);
       const msg = err instanceof Error ? err.message : "";
       setError(msg.includes("AUTH_TIMEOUT") ? CONNECTION_ERROR : "ورود با گوگل ناموفق بود. دوباره تلاش کنید.");
+    } finally {
       setIsLoading(false);
     }
   }, [verifyGoogle, signIn, navigate, getRedirect]);
@@ -353,7 +419,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   <CardDescription>
                     {mode === "otp"
                       ? "ایمیلت را وارد کن؛ کد تأیید برایت ارسال می‌شود."
-                      : "با ایمیل و رمز عبور وارد شو (حساب‌های تیم)."}
+                      : "با ایمیل یا نام کاربری و رمز عبور وارد شو (حساب‌های تیم)."}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pb-2">
@@ -389,8 +455,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                           <Mail className="absolute right-3 top-3 size-4 text-muted-foreground" />
                           <Input
                             name="email"
-                            placeholder="name@genova.team"
-                            type="email"
+                            placeholder="ایمیل یا نام کاربری"
+                            type="text"
+                            autoComplete="username"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
                             dir="ltr"
                             className="pr-10 text-left"
                             disabled={isLoading}
@@ -591,7 +661,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           </Card>
 
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
-            با ورود، <Link to="/rules" className="underline hover:text-foreground">قوانین</Link> and{" "}
+            با ورود، <Link to="/rules" className="underline hover:text-foreground">قوانین</Link> و{" "}
             <Link to="/rules" className="underline hover:text-foreground">حریم خصوصی</Link> Genova را می‌پذیری.
           </p>
 
