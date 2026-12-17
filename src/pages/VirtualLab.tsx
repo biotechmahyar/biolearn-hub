@@ -6,7 +6,7 @@
  * the reporting window and the exported report, and each tool carries its own
  * specialist brief (how to run it, what it returns, related tools).
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "convex/react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -127,7 +127,7 @@ import { PairwiseAlignTool, SimilarityCalculatorTool } from "@/components/lab/Al
 import { FastaCsvTool, FastaJsonTool, FastaGenBankTool } from "@/components/lab/FormatConvertTools";
 import { VirtualMicroscopeTool } from "@/components/lab/VirtualMicroscope";
 
-const Lab3D = lazy(() => import("@/components/lab/three-d-lab/Lab3D"));
+import Lab3D from "@/components/lab/three-d-lab/Lab3D";
 import { SdsPageTool, WesternBlotTool, ProteinAssayTool } from "@/components/lab/ProteinLabTools";
 import { FermentationTool } from "@/components/lab/FermentationTools";
 import { ColonyCountTool } from "@/components/lab/ColonyCountTool";
@@ -1922,15 +1922,7 @@ export default function VirtualLab() {
                       کالیبراسیون pH، ساخت سالین، سانتریفیوژ، شمارش سلول، برادفورد و میکروسکوپ.
                     </p>
                   </div>
-                  <Suspense
-                    fallback={
-                      <div className="flex h-[78vh] min-h-[580px] items-center justify-center rounded-3xl border border-emerald-900/10 bg-slate-950 text-[12.5px] font-semibold text-emerald-200">
-                        در حال بارگذاری آزمایشگاه سه‌بعدی…
-                      </div>
-                    }
-                  >
-                    <Lab3D />
-                  </Suspense>
+                  <Lab3D />
                 </section>
               )}
 

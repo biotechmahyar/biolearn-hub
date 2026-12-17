@@ -42,7 +42,11 @@ function inlineBundlePlugin(): Plugin {
           const chunk = bundle[key];
           if (!chunk || chunk.type !== "chunk") return match;
           delete bundle[key];
-          const code = chunk.code.replace(/<\/script/gi, "<\\/script");
+          // With inlineDynamicImports Vite leaves the __VITE_PRELOAD__ placeholder
+          // unreplaced; there are no separate chunks to preload, so use an empty list.
+          const code = chunk.code
+            .replace(/__VITE_PRELOAD__/g, "[]")
+            .replace(/<\/script/gi, "<\\/script");
           return `<script type="module">${code}</script>`;
         },
       );
