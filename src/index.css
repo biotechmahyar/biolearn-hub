@@ -870,3 +870,23 @@
   background-image: radial-gradient(circle at 12% 20%, rgba(255, 255, 255, 0.28) 0, transparent 34%),
     radial-gradient(circle at 88% 82%, rgba(255, 255, 255, 0.2) 0, transparent 38%);
 }
+
+/* Testimonials marquee: smooth auto-scroll, pauses on hover or focus */
+@keyframes testimonial-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.testimonial-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: testimonial-marquee var(--marquee-duration, 40s) linear infinite;
+  will-change: transform;
+}
+.testimonial-marquee:hover .testimonial-marquee-track,
+.testimonial-marquee:focus-within .testimonial-marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .testimonial-marquee-track { animation: none; }
+  .testimonial-marquee { overflow-x: auto; }
+}

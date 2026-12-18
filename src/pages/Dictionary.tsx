@@ -277,21 +277,31 @@ export default function Dictionary() {
   };
 
   const handleSaveAITerms = async () => {
+    // AI replies can return arrays or objects for optional fields; normalize
+    // everything to text before splitting into list fields.
+    const toText = (val: unknown): string => {
+      if (val == null) return "";
+      if (Array.isArray(val)) return val.map((x) => String(x)).join("\n");
+      if (typeof val === "object") return JSON.stringify(val);
+      return String(val);
+    };
+    const toLines = (val: unknown): string[] =>
+      toText(val).split("\n").map((s) => s.trim()).filter(Boolean);
     let saved = 0;
     for (const term of aiResult) {
       try {
         await bulkCreate({
-          term: term.term || "",
-          fullName: term.fullName || "",
-          gramStatus: term.gramStatus || "",
-          shape: term.shape || "",
-          oxygen: term.oxygen || "",
-          habitat: term.habitat || "",
-          diseases: (term.diseases || "").split("\n").filter(Boolean),
-          virulence: (term.virulence || "").split("\n").filter(Boolean),
-          diagnosis: term.diagnosis || "",
-          characteristics: (term.characteristics || "").split("\n").filter(Boolean),
-          examNotes: (term.examNotes || "").split("\n").filter(Boolean),
+          term: toText(term.term),
+          fullName: toText(term.fullName),
+          gramStatus: toText(term.gramStatus),
+          shape: toText(term.shape),
+          oxygen: toText(term.oxygen),
+          habitat: toText(term.habitat),
+          diseases: toLines(term.diseases),
+          virulence: toLines(term.virulence),
+          diagnosis: toText(term.diagnosis),
+          characteristics: toLines(term.characteristics),
+          examNotes: toLines(term.examNotes),
           sources: [],
         });
         saved++;
@@ -497,7 +507,11 @@ export default function Dictionary() {
                 {aiResult.map((t: any, i: number) => (
                   <div key={i} className="rounded-lg border border-primary/20 bg-primary/5 p-3">
                     <p className="text-sm font-bold">{t.term} — {t.fullName}</p>
-                    {t.characteristics && <p className="mt-1 text-xs text-muted-foreground">{t.characteristics}</p>}
+                    {t.characteristics && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {Array.isArray(t.characteristics) ? t.characteristics.join("، ") : t.characteristics}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

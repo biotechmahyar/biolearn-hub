@@ -7,6 +7,7 @@ import { InstructorAvatar } from "@/components/site/InstructorAvatar";
 import { ProductCard } from "@/components/site/ProductCard";
 import { PublicLayout } from "@/components/site/PublicLayout";
 import { SectionHeading } from "@/components/site/SectionHeading";
+import { TestimonialMarquee } from "@/components/site/TestimonialMarquee";
 import { iconFor } from "@/components/site/icons";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
@@ -727,27 +728,7 @@ export default function Landing() {
             kicker={testSec.kicker as string}
             title={testSec.title as string}
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {(testimonials ?? []).map((t) => (
-              <Card key={t._id} className="border-border/70 bg-background shadow-sm">
-                <CardContent className="p-6">
-                  <div className="flex gap-0.5 text-amber-400">
-                    {Array.from({ length: t.rating }).map((_, i) => (
-                      <span key={i}>★</span>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-sm leading-7 text-foreground/90">«{t.text}»</p>
-                  <div className="mt-5 flex items-center gap-3 border-t border-border/60 pt-4">
-                    <InstructorAvatar name={t.name} accent={t.accent} className="size-9 text-[11px]" />
-                    <div>
-                      <p className="text-sm font-bold">{t.name}</p>
-                      <p className="text-xs text-muted-foreground">{t.role}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <TestimonialMarquee items={testimonials ?? []} />
         </div>
       </section>
 

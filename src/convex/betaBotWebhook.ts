@@ -34,6 +34,199 @@ async function answerCallback(token: string, id: string) {
   await tg(token, "answerCallbackQuery", { callback_query_id: id });
 }
 
+async function tgCall(token: string, method: string, body: any): Promise<any> {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return await r.json();
+  } catch (e) {
+    return { ok: false, description: e instanceof Error ? e.message : "network error" };
+  }
+}
+
+// ── Admin: AI post builder ──────────────────────────────────────────────────
+type AiPost = {
+  topic?: string;
+  emoji: string;
+  title: string;
+  content: string;
+  hashtags: string[];
+  author: string;
+  sourceName: string;
+  sourceUrl: string;
+  customText?: string;
+};
+
+const DEFAULT_EMOJI = "🧫";
+
+const AI_POST_KB = {
+  inline_keyboard: [
+    [{ text: "✅ تایید و ارسال به کانال", callback_data: "aipost_approve" }],
+    [{ text: "✏️ ویرایش متن", callback_data: "aipost_edit" }, { text: "😀 تغییر استیکر اول", callback_data: "aipost_emoji" }],
+    [{ text: "🔄 تولید دوباره", callback_data: "aipost_regen" }, { text: "❌ لغو", callback_data: "aipost_cancel" }],
+  ],
+};
+
+function postParagraphs(content: string): string[] {
+  return (content || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+}
+
+function aiPostPlain(post: AiPost): string {
+  if (post.customText && post.customText.trim()) return post.customText.trim();
+  const paragraphs = postParagraphs(post.content);
+  const content = paragraphs.length > 0 ? paragraphs.join("\n\n") : "";
+  const tags = (post.hashtags || [])
+    .map((t) => String(t).replace(/^#+/, "").trim().replace(/\s+/g, "_"))
+    .filter(Boolean);
+  const allTags = ["ژنوا", ...tags.filter((t) => t !== "ژنوا")];
+  const tagLine = allTags.map((t) => `#${t}`).join(" ");
+  const author = (post.author || "تیم Genova").trim();
+  const sourceName = (post.sourceName || "Genova").trim();
+  const rawUrl = (post.sourceUrl || "").trim();
+  const sourceUrl = /^https?:\/\/\S+$/i.test(rawUrl) ? rawUrl : "";
+  const sourceLine = sourceUrl ? `🔰منبع : ${sourceName}\n${sourceUrl}` : `🔰منبع : ${sourceName}`;
+  const dots = ".".repeat(60);
+  const emoji = post.emoji || DEFAULT_EMOJI;
+  const head = `${emoji}${post.title}\n${content}`;
+  const footer = [
+    tagLine,
+    `✏️نویسنده : ${author}`,
+    sourceLine,
+    "Genova | آموزش • پژوهش • آینده",
+    "📲 @Genova_iaut",
+  ].join("\n");
+  return `${head}\n\n${dots}\n\n${footer}`;
+}
+
+function aiPostHtml(post: AiPost): string {
+  if (post.customText && post.customText.trim()) return escapeTelegramHtml(post.customText.trim());
+  const emoji = post.emoji || DEFAULT_EMOJI;
+  const title = escapeTelegramHtml((post.title || "").trim());
+  const paragraphs = postParagraphs(post.content);
+  let contentHtml = "";
+  if (paragraphs.length > 1) {
+    // Multi-paragraph bodies go inside a Telegram quote, matching the channel template.
+    const first = escapeTelegramHtml(paragraphs[0]);
+    const rest = paragraphs.slice(1).map((p) => escapeTelegramHtml(p)).join("\n\n");
+    contentHtml = `${first}\n<blockquote>${rest}</blockquote>`;
+  } else if (paragraphs.length === 1) {
+    contentHtml = escapeTelegramHtml(paragraphs[0]);
+  }
+  const tags = (post.hashtags || [])
+    .map((t) => String(t).replace(/^#+/, "").trim().replace(/\s+/g, "_"))
+    .filter(Boolean);
+  const allTags = ["ژنوا", ...tags.filter((t) => t !== "ژنوا")];
+  const tagLine = allTags.map((t) => escapeTelegramHtml(`#${t}`)).join(" ");
+  const author = escapeTelegramHtml((post.author || "تیم Genova").trim());
+  const sourceName = escapeTelegramHtml((post.sourceName || "Genova").trim());
+  const rawUrl = (post.sourceUrl || "").trim();
+  const sourceUrl = /^https?:\/\/\S+$/i.test(rawUrl) ? escapeTelegramHtml(rawUrl) : "";
+  const sourceLine = sourceUrl ? `🔰منبع : ${sourceName}\n${sourceUrl}` : `🔰منبع : ${sourceName}`;
+  const dots = ".".repeat(60);
+  const head = `${escapeTelegramHtml(emoji)}${title}\n${contentHtml}`;
+  const footer = [
+    tagLine,
+    `✏️نویسنده : ${author}`,
+    sourceLine,
+    "Genova | آموزش • پژوهش • آینده",
+    "📲 @Genova_iaut",
+  ].join("\n");
+  return `${head}\n\n${dots}\n\n${footer}`;
+}
+
+async function callBotAi(cfg: any, system: string, user: string, maxTokens = 1200): Promise<string> {
+  const base = (cfg.baseUrl || "").trim().replace(/\/+$/, "").replace(/\/(v1|v1beta)$/, "");
+  if (cfg.provider === "anthropic") {
+    const resp = await fetch(`${base}/v1/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": cfg.apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, temperature: cfg.temperature ?? 0.7, system, messages: [{ role: "user", content: user }] }),
+    });
+    const data: any = await resp.json();
+    if (data.error) throw new Error(data.error.message ?? "AI error");
+    if (!resp.ok) throw new Error(`AI error ${resp.status}`);
+    return data.content?.[0]?.text ?? "";
+  }
+  if (cfg.provider === "google") {
+    const resp = await fetch(`${base}/v1beta/models/${cfg.model}:generateContent?key=${cfg.apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: `${system}\n\n${user}` }] }],
+        generationConfig: { temperature: cfg.temperature ?? 0.7, maxOutputTokens: maxTokens },
+      }),
+    });
+    const data: any = await resp.json();
+    if (data.error) throw new Error(data.error.message ?? "AI error");
+    if (!resp.ok) throw new Error(`AI error ${resp.status}`);
+    return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  }
+  const resp = await fetch(`${base}/v1/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+    body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, temperature: cfg.temperature ?? 0.7, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+  });
+  const data: any = await resp.json();
+  if (data.error) throw new Error(data.error.message ?? "AI error");
+  if (!resp.ok) throw new Error(`AI error ${resp.status}`);
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+async function generateAiPost(ctx: any, topic: string, adminName: string): Promise<AiPost> {
+  const cfg = await ctx.runQuery(internal.betaBot.getAiConfig, {});
+  if (!cfg || !cfg.apiKey) throw new Error("هوش مصنوعی هنوز پیکربندی نشده است.");
+  const system =
+    `تو نویسنده محتوای علمی فارسی برای کانال تلگرام «Genova | آموزش • پژوهش • آینده» هستی.\n` +
+    `موضوع داده‌شده را به یک پست کوتاه، جذاب، علمی و دقیق فارسی تبدیل کن.\n` +
+    `خروجی را فقط به صورت یک آبجکت JSON معتبر بده؛ بدون بلوک کد و بدون توضیح اضافه:\n` +
+    `{"emoji":"یک ایموجی مناسب موضوع","title":"عنوان کوتاه و جذاب بدون ایموجی","content":"متن اصلی در ۱ تا ۳ پاراگراف کوتاه، بدون مارک‌داون و بدون HTML؛ پاراگراف‌ها را با یک خط خالی جدا کن","hashtags":["هشتک۱","هشتک۲","هشتک۳"],"author":"نام نویسنده","sourceName":"نام منبع علمی معتبر","sourceUrl":"آدرس صفحه اصلی منبع"}\n` +
+    `قوانین:\n` +
+    `- فقط اطلاعات علمی درست بنویس و چیزی از خودت نساز.\n` +
+    `- هشتگ‌ها بدون علامت # و بدون فاصله باشند (بین ۲ تا ۵ هشتگ).\n` +
+    `- اگر نویسنده مشخص نیست نام «${adminName || "تیم Genova"}» را بگذار.\n` +
+    `- sourceUrl باید آدرس واقعی و معتبر باشد (مثلاً صفحه اصلی یک مجله یا پایگاه علمی)؛ اگر مطمئن نیستی خالی بگذار.\n` +
+    `- از مارک‌داون، ستاره و نقل قول استفاده نکن.`;
+  const responseText = await callBotAi(cfg, system, `موضوع پست: ${topic}`, 1400);
+  const cleaned = (responseText || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+  let parsed: any = null;
+  const s = cleaned.indexOf("{");
+  const e = cleaned.lastIndexOf("}");
+  if (s !== -1 && e > s) {
+    try { parsed = JSON.parse(cleaned.slice(s, e + 1)); } catch { parsed = null; }
+  }
+  const rawHashtags = parsed?.hashtags;
+  const hashtags = (Array.isArray(rawHashtags)
+    ? rawHashtags
+    : typeof rawHashtags === "string"
+      ? rawHashtags.split(/[,\s]+/)
+      : [])
+    .map((t: any) => String(t).replace(/^#+/, "").trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  const emojiSrc = String(parsed?.emoji || DEFAULT_EMOJI).trim();
+  const emoji = Array.from(emojiSrc)[0] || DEFAULT_EMOJI;
+  const rawUrl = typeof parsed?.sourceUrl === "string" ? parsed.sourceUrl.trim() : "";
+  return {
+    topic,
+    emoji,
+    title: String(parsed?.title || topic).trim(),
+    content: String(parsed?.content || (parsed ? "" : cleaned) || topic).trim(),
+    hashtags,
+    author: String(parsed?.author || adminName || "تیم Genova").trim(),
+    sourceName: String(parsed?.sourceName || "Genova").trim(),
+    sourceUrl: /^https?:\/\/\S+$/i.test(rawUrl) ? rawUrl : "",
+  };
+}
+
+async function sendAiPostPreview(tok: string, chatId: number, post: AiPost) {
+  const html = aiPostHtml(post);
+  const preview = html.length > 3600 ? html.slice(0, 3600) + "\n…" : html;
+  await sendMsg(tok, chatId, `👀 <b>پیش‌نمایش پست</b>\n\n${preview}`, AI_POST_KB);
+}
+
 const REPLY_KB = {
   keyboard: [
     [{ text: "🤖 هوش مصنوعی" }, { text: "💬 ثبت پیام" }],
@@ -187,6 +380,49 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
       } else if (data === "cmd_cancel") {
         await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
         await sendMsg(tok, chatId, "✅ لغو شد.", REPLY_KB);
+      } else if (data === "cmd_ai_post") {
+        if (!admin) { await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB); }
+        else {
+          await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "ai_post" });
+          await sendMsg(tok, chatId, "✍️ <b>ساخت پست با هوش مصنوعی</b>\n\nموضوع پست را بنویسید تا عنوان، متن، هشتگ‌ها و منبع پیشنهادی تولید شود. بعد از تایید یا ویرایش، پست در کانال @genova_iaut منتشر می‌شود.\n\n(برای لغو /cancel)", AI_CANCEL_KB);
+        }
+      } else if (data === "aipost_approve" || data === "aipost_regen" || data === "aipost_edit" || data === "aipost_emoji" || data === "aipost_cancel") {
+        if (!admin) { await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB); return new Response("ok", { status: 200 }); }
+        if (data === "aipost_cancel") {
+          await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
+          await sendMsg(tok, chatId, "✅ ساخت پست لغو شد.", adminKb());
+        } else {
+          const pendingPost: any = await ctx.runQuery(internal.betaBot.getPending, { telegramId });
+          const post: AiPost | null = pendingPost && pendingPost.kind === "ai_post_review" ? (pendingPost.payload as AiPost) : null;
+          if (!post) {
+            await sendMsg(tok, chatId, "⚠️ پستی در انتظار تایید نیست یا زمان آن تمام شده است. دوباره از «✍️ پست با هوش مصنوعی» شروع کنید.", adminKb());
+            return new Response("ok", { status: 200 });
+          }
+          if (data === "aipost_approve") {
+            const res = await tgCall(tok, "sendMessage", { chat_id: `@${CHANNEL}`, text: aiPostHtml(post), parse_mode: "HTML" });
+            if (res?.ok) {
+              await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
+              await sendMsg(tok, chatId, `✅ پست در کانال @${CHANNEL} منتشر شد.\nhttps://t.me/${CHANNEL}`, adminKb());
+            } else {
+              await sendMsg(tok, chatId, `⚠️ ارسال به کانال ناموفق بود: ${escapeTelegramHtml(String(res?.description ?? "خطای نامشخص"))}`, AI_POST_KB);
+            }
+          } else if (data === "aipost_regen") {
+            await sendMsg(tok, chatId, "🔄 در حال تولید دوباره پست…");
+            try {
+              const fresh = await generateAiPost(ctx, post.topic || post.title || "", firstName);
+              await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "ai_post_review", payload: fresh });
+              await sendAiPostPreview(tok, chatId, fresh);
+            } catch (err) {
+              await sendMsg(tok, chatId, `⚠️ ${escapeTelegramHtml(err instanceof Error ? err.message : "خطای هوش مصنوعی")}`, AI_POST_KB);
+            }
+          } else if (data === "aipost_edit") {
+            await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "aipost_edit", payload: post });
+            await sendMsg(tok, chatId, `✏️ متن فعلی پست:\n\n<pre>${escapeTelegramHtml(aiPostPlain(post))}</pre>\n\nمتن ویرایش‌شده را در یک پیام بفرستید (متن ساده، بدون مارک‌داون).\n(برای لغو /cancel)`, AI_CANCEL_KB);
+          } else if (data === "aipost_emoji") {
+            await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "aipost_emoji", payload: post });
+            await sendMsg(tok, chatId, `😀 استیکر اول فعلی: ${escapeTelegramHtml(post.emoji || DEFAULT_EMOJI)}\n\nایموجی جدید را بفرستید (مثلاً 🧬 یا 🔬).\n(برای لغو /cancel)`, AI_CANCEL_KB);
+          }
+        }
       } else if (data === "cmd_buy_credit") {
         await sendMsg(tok, chatId, "💳 خرید اعتبار به زودی فعال می‌شود.", REPLY_KB);
       } else if (data === "cmd_buy_msg") {
@@ -371,16 +607,13 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
   }
   if (text === "/admin") {
     if (!admin) { await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB); return new Response("ok", { status: 200 }); }
-    const kb = {
-      inline_keyboard: [
-        [{ text: "📊 آمار", callback_data: "cmd_stats" }, { text: "👥 کاربران", callback_data: "cmd_users" }],
-        [{ text: "🔍 جستجوی کاربر", callback_data: "cmd_find_user" }, { text: "📝 پیام‌ها", callback_data: "cmd_messages" }],
-        [{ text: "💰 تغییر اعتبار", callback_data: "cmd_credit" }, { text: "✉️ پیام مستقیم", callback_data: "cmd_dm" }],
-        [{ text: "📢 اطلاع‌رسانی به کاربران", callback_data: "cmd_broadcast" }, { text: "📣 پیام در کانال", callback_data: "cmd_broadcast_channel" }],
-        [{ text: "🛡 ادمین‌ها", callback_data: "cmd_admins" }, { text: "🔄 ریست سهمیه AI", callback_data: "cmd_reset_quota" }],
-      ],
-    };
-    await sendMsg(tok, chatId, "🛠 <b>پنل مدیر</b>\n\nهر پیام کاربران به شما ارسال می‌شود. برای پاسخ، روی پیام reply کنید.\nاز دکمه‌های زیر برای مدیریت استفاده کنید:", kb);
+    await sendMsg(tok, chatId, "🛠 <b>پنل مدیر</b>\n\nهر پیام کاربران به شما ارسال می‌شود. برای پاسخ، روی پیام reply کنید.\nاز دکمه‌های زیر برای مدیریت استفاده کنید.", adminKb());
+    return new Response("ok", { status: 200 });
+  }
+  if (text === "/aipost") {
+    if (!admin) { await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB); return new Response("ok", { status: 200 }); }
+    await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "ai_post" });
+    await sendMsg(tok, chatId, "✍️ <b>ساخت پست با هوش مصنوعی</b>\n\nموضوع پست را بنویسید تا عنوان، متن، هشتگ‌ها و منبع پیشنهادی تولید شود. بعد از تایید یا ویرایش، پست در کانال @genova_iaut منتشر می‌شود.\n\n(برای لغو /cancel)", AI_CANCEL_KB);
     return new Response("ok", { status: 200 });
   }
   if (text === "/stats") {
@@ -396,6 +629,50 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
   // Pending flows
   const pending = await ctx.runQuery(internal.betaBot.getPending, { telegramId });
   if (pending) {
+    // ── Admin AI post flows ──
+    if (pending.kind === "ai_post") {
+      await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
+      if (!admin) { await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB); return new Response("ok", { status: 200 }); }
+      await sendMsg(tok, chatId, "⏳ در حال تولید پست با هوش مصنوعی…");
+      try {
+        const post = await generateAiPost(ctx, text, firstName);
+        await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "ai_post_review", payload: post });
+        await sendAiPostPreview(tok, chatId, post);
+      } catch (err) {
+        await sendMsg(tok, chatId, `⚠️ ${escapeTelegramHtml(err instanceof Error ? err.message : "خطای هوش مصنوعی")}`, adminKb());
+      }
+      return new Response("ok", { status: 200 });
+    }
+    if (pending.kind === "aipost_edit") {
+      if (!admin) {
+        await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
+        await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB);
+        return new Response("ok", { status: 200 });
+      }
+      const post: AiPost = { ...((pending.payload || {}) as AiPost), customText: text };
+      await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "ai_post_review", payload: post });
+      await sendAiPostPreview(tok, chatId, post);
+      return new Response("ok", { status: 200 });
+    }
+    if (pending.kind === "aipost_emoji") {
+      if (!admin) {
+        await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
+        await sendMsg(tok, chatId, "⛔️ دسترسی ندارید.", REPLY_KB);
+        return new Response("ok", { status: 200 });
+      }
+      const old = (pending.payload || {}) as AiPost;
+      const emoji = Array.from<string>(String(text).trim())[0] || DEFAULT_EMOJI;
+      const post: AiPost = { ...old, emoji };
+      if (old.customText) {
+        const chars = Array.from(old.customText);
+        const oldFirst = Array.from(old.emoji || "")[0];
+        post.customText = oldFirst && chars[0] === oldFirst ? [emoji, ...chars.slice(1)].join("") : `${emoji}${old.customText}`;
+      }
+      await ctx.runMutation(internal.betaBot.setPending, { telegramId, kind: "ai_post_review", payload: post });
+      await sendAiPostPreview(tok, chatId, post);
+      return new Response("ok", { status: 200 });
+    }
+
     // ── Admin tools ──
     const adminPendingKinds = ["find_user", "credit", "dm", "channel", "add_admin", "remove_admin", "reset_quota"];
     if (adminPendingKinds.includes(pending.kind)) {
@@ -586,6 +863,7 @@ async function showReferral(ctx: any, tok: string, chatId: number, telegramId: n
 function adminKb() {
   return {
     inline_keyboard: [
+      [{ text: "✍️ پست با هوش مصنوعی", callback_data: "cmd_ai_post" }],
       [{ text: "📊 آمار", callback_data: "cmd_stats" }, { text: "👥 کاربران", callback_data: "cmd_users" }],
       [{ text: "🔍 جستجوی کاربر", callback_data: "cmd_find_user" }, { text: "📝 پیام‌ها", callback_data: "cmd_messages" }],
       [{ text: "💰 تغییر اعتبار", callback_data: "cmd_credit" }, { text: "✉️ پیام مستقیم", callback_data: "cmd_dm" }],

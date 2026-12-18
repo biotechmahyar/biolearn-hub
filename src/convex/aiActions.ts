@@ -1,7 +1,7 @@
 "use node";
 
 import { action } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
@@ -19,6 +19,16 @@ import { internal } from "./_generated/api";
  * (e.g. Groq: "POST /openai/chat/completions" 404).
  */
 function openaiBase(url: string): string {
+  const trimmed = (url || "").trim().replace(/\/+$/, "");
+  return trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
+}
+
+function googleBase(url: string): string {
+  const trimmed = (url || "").trim().replace(/\/+$/, "");
+  return trimmed.endsWith("/v1beta") ? trimmed.slice(0, -7) : trimmed;
+}
+
+function anthropicBase(url: string): string {
   const trimmed = (url || "").trim().replace(/\/+$/, "");
   return trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
 }
@@ -964,62 +974,78 @@ async function callAIProvider(
   userPrompt: string,
   maxTokens = 4096,
 ): Promise<string> {
-  const { apiKey, baseUrl, model, provider, temperature } = rawConfig;
-  if (provider === "anthropic") {
-    const resp = await fetch(`${baseUrl}/v1/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: maxTokens,
-        temperature: temperature ?? 0.7,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userPrompt }],
-      }),
-    });
-    const data = await resp.json() as any;
-    if (data.error) throw new Error(data.error.message ?? "AI error");
-    return data.content?.[0]?.text ?? "";
-  } else if (provider === "google") {
-    const resp = await fetch(
-      `${baseUrl}/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-          generationConfig: { temperature: temperature ?? 0.7, maxOutputTokens: maxTokens },
-        }),
-      }
-    );
-    const data = await resp.json() as any;
-    if (data.error) throw new Error(data.error.message ?? "AI error");
-    return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-  } else {
-    const resp = await fetch(`${openaiBase(baseUrl)}/v1/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: temperature ?? 0.7,
-        max_tokens: maxTokens,
-      }),
-    });
-    const data = await resp.json() as any;
-    if (data.error) throw new Error(data.error.message ?? "AI error");
-    return data.choices?.[0]?.message?.content ?? "";
+  const { apiKey, model, provider, temperature } = rawConfig;
+  if (!apiKey || !String(apiKey).trim()) {
+    throw new ConvexError("کلید API برای مدل هوش مصنوعی ثبت نشده است.");
   }
+
+  // Same URL normalization the chat path uses, so a missing/blank base URL or
+  // a URL that already ends in /v1 or /v1beta never breaks these actions.
+  const base = providerBase(provider, rawConfig.baseUrl || "");
+  let url: string;
+  let headers: Record<string, string> = { "Content-Type": "application/json" };
+  let body: any;
+
+  if (provider === "anthropic") {
+    url = `${anthropicBase(base)}/v1/messages`;
+    headers = { ...headers, "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
+    body = {
+      model,
+      max_tokens: maxTokens,
+      temperature: temperature ?? 0.7,
+      system: systemPrompt,
+      messages: [{ role: "user", content: userPrompt }],
+    };
+  } else if (provider === "google") {
+    url = `${googleBase(base)}/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    body = {
+      contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+      generationConfig: { temperature: temperature ?? 0.7, maxOutputTokens: maxTokens },
+    };
+  } else {
+    url = `${openaiBase(base)}/v1/chat/completions`;
+    headers = { ...headers, Authorization: `Bearer ${apiKey}` };
+    body = {
+      model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: temperature ?? 0.7,
+      max_tokens: maxTokens,
+    };
+  }
+
+  // Abort before the Convex client gives up, so the user gets a readable
+  // message instead of an opaque "Server Error".
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 55_000);
+  let resp: Response;
+  try {
+    resp = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
+  } catch (e: any) {
+    if (e?.name === "AbortError") {
+      throw new ConvexError("پاسخ هوش مصنوعی بیش از حد طول کشید؛ لطفاً دوباره تلاش کنید.");
+    }
+    throw new ConvexError(`ارتباط با سرویس هوش مصنوعی برقرار نشد: ${e instanceof Error ? e.message : "خطای شبکه"}`);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const rawText = await resp.text();
+  let data: any = null;
+  try {
+    data = JSON.parse(rawText);
+  } catch {
+    data = null;
+  }
+  if (!resp.ok || data?.error) {
+    const msg = data?.error?.message ?? data?.message ?? rawText.slice(0, 300) ?? "";
+    throw new ConvexError(`خطا از سرویس هوش مصنوعی (${resp.status}): ${msg || "پاسخ نامعتبر"}`);
+  }
+  if (provider === "anthropic") return data?.content?.[0]?.text ?? "";
+  if (provider === "google") return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  return data?.choices?.[0]?.message?.content ?? "";
 }
 
 // ── AI Workshop Structure Generation ──────────────────────────────────────
@@ -1203,6 +1229,76 @@ export const generateAcademyPath = action({
   },
 });
 
+// Server-side helpers for generateDictionaryTerms: extract JSON from a model
+// reply that may (a) be wrapped in code fences, (b) include preamble text, or
+// (c) be cut off mid-array when the token limit is reached. The last case used
+// to crash with a bare SyntaxError (shown to the user as "Server Error").
+function extractDictionaryTerms(text: string): any[] {
+  const cleaned = (text || "")
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+
+  // 1) Full object or array parse.
+  const candidates: string[] = [];
+  const objStart = cleaned.indexOf("{");
+  const objEnd = cleaned.lastIndexOf("}");
+  if (objStart !== -1 && objEnd > objStart) candidates.push(cleaned.slice(objStart, objEnd + 1));
+  const arrStart = cleaned.indexOf("[");
+  const arrEnd = cleaned.lastIndexOf("]");
+  if (arrStart !== -1 && arrEnd > arrStart) candidates.push(cleaned.slice(arrStart, arrEnd + 1));
+  for (const c of candidates) {
+    try {
+      const parsed = JSON.parse(c);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (parsed && Array.isArray(parsed.terms) && parsed.terms.length > 0) return parsed.terms;
+    } catch { /* try next */ }
+  }
+
+  // 2) Salvage every complete object that looks like a term (handles a
+  //    truncated final object).
+  const out: any[] = [];
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned[i] !== "{") continue;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let j = i; j < cleaned.length; j++) {
+      const ch = cleaned[j];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (ch === "\\") esc = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) {
+          try {
+            const obj = JSON.parse(cleaned.slice(i, j + 1));
+            if (obj && typeof obj === "object" && !Array.isArray(obj) && (obj.term || obj.fullName)) {
+              out.push(obj);
+            }
+          } catch { /* skip broken object */ }
+          i = j;
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function termFieldText(value: any): string {
+  if (value == null) return "";
+  if (Array.isArray(value)) return value.map((x) => String(x)).join("\n");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
 export const generateDictionaryTerms = action({
   args: {
     topic: v.string(),
@@ -1212,8 +1308,14 @@ export const generateDictionaryTerms = action({
   handler: async (ctx, args): Promise<{ terms: any[]; raw: string }> => {
     const rawConfig: any = await ctx.runQuery(internal.aiChat.getAIConfigRaw, { modelId: args.modelId ?? undefined });
     if (!rawConfig || !rawConfig.apiKey) {
-      throw new Error("هوش مصنوعی پیکربندی نشده است.");
+      throw new ConvexError("هوش مصنوعی پیکربندی نشده است.");
     }
+
+    const topic = (args.topic || "").trim();
+    if (!topic) throw new ConvexError("موضوع را وارد کنید.");
+    const count = Math.max(1, Math.min(20, Math.floor(Number(args.count) || 5)));
+    // Enough room for the requested number of terms, capped to keep responses fast.
+    const maxTokens = Math.min(8000, 600 + count * 900);
 
     const systemPrompt = `شما یک متخصص میکروبیولوژی و علوم زیستی هستید که دیکشنری تخصصی می‌سازید.
 
@@ -1221,45 +1323,44 @@ export const generateDictionaryTerms = action({
 - هر اصطلاح باید دقیق و علمی باشد.
 - اطلاعات باید مناسب آزمون و مطالعه باشد.
 - از منابع معتبر علمی استفاده کنید.
+- خروجی فقط یک آبجکت JSON معتبر و فشرده باشد؛ بدون بلوک کد، بدون توضیح اضافه و بدون کاما در آخر لیست.
+- مقدار همه فیلدها رشته (string) باشد. اگر چند مورد دارید با \\n جدا کنید.
+- فقط فیلدهای "term" و "fullName" اجباری‌اند؛ بقیه فیلدها را فقط اگر اطلاعات مفیدی دارید بنویسید.
 
-پاسخ را دقیقاً به این فرمت JSON برگردانید (بدون متن اضافی):
-{
-  "terms": [{
-    "term": "نام اصطلاح (انگلیسی)",
-    "fullName": "نام کامل فارسی",
-    "gramStatus": "وضعیت دستوری (اختیاری)",
-    "shape": "شکل ظاهری (اختیاری)",
-    "oxygen": "نیاز اکسیژنی (اختیاری)",
-    "habitat": "زیستگاه (اختیاری)",
-    "diseases": "بیماری‌های مرتبط (اختیاری)",
-    "virulence": "عامل بیماری‌زایی (اختیاری)",
-    "diagnosis": "روش تشخیص (اختیاری)",
-    "characteristics": "ویژگی‌های کلیدی (اختیاری)",
-    "examNotes": "نکات آزمونی (اختیاری)"
-  }]
-}
+فرمت خروجی:
+{"terms":[{"term":"نام اصطلاح (انگلیسی)","fullName":"نام کامل فارسی","gramStatus":"گرم مثبت/منفی","shape":"شکل","oxygen":"نیاز اکسیژنی","habitat":"زیستگاه","diseases":"بیماری‌ها","virulence":"ویرولانس","diagnosis":"روش تشخیص","characteristics":"ویژگی‌های کلیدی","examNotes":"نکات آزمونی"}]}
 
-تعداد اصطلاحات: ${args.count ?? 5}
-موضوع: ${args.topic}`;
+تعداد اصطلاحات: ${count}
+موضوع: ${topic}`;
 
     const responseText = await callAIProvider(
       rawConfig,
       systemPrompt,
-      `لطفاً ${args.count ?? 5} اصطلاح تخصصی درباره "${args.topic}" ایجاد کنید.`,
-      3000,
+      `دقیقاً ${count} اصطلاح تخصصی درباره "${topic}" به صورت JSON با کلید terms برگردان.`,
+      maxTokens,
     );
 
-    try {
-      let jsonStr = responseText;
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) jsonStr = jsonMatch[0];
-      const result = JSON.parse(jsonStr);
-      if (!result.terms) throw new Error("پاسخ ناقص است.");
-      return { terms: result.terms, raw: responseText };
-    } catch (e) {
-      if (e instanceof SyntaxError) throw new Error("پاسخ هوش مصنوعی قابل پردازش نیست.");
-      throw e;
+    const found = extractDictionaryTerms(responseText);
+    if (found.length === 0) {
+      throw new ConvexError("پاسخ هوش مصنوعی قابل پردازش نبود؛ دوباره تلاش کنید یا تعداد را کمتر کنید.");
     }
+    const terms = found
+      .filter((t) => t && typeof t === "object" && (t.term || t.fullName))
+      .slice(0, count)
+      .map((t) => ({
+        term: termFieldText(t.term),
+        fullName: termFieldText(t.fullName),
+        gramStatus: termFieldText(t.gramStatus),
+        shape: termFieldText(t.shape),
+        oxygen: termFieldText(t.oxygen),
+        habitat: termFieldText(t.habitat),
+        diseases: termFieldText(t.diseases),
+        virulence: termFieldText(t.virulence),
+        diagnosis: termFieldText(t.diagnosis),
+        characteristics: termFieldText(t.characteristics),
+        examNotes: termFieldText(t.examNotes),
+      }));
+    return { terms, raw: responseText };
   },
 });
 

@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { CheckoutDialog } from "@/components/site/CheckoutDialog";
 import { InstructorAvatar } from "@/components/site/InstructorAvatar";
 import { PublicLayout } from "@/components/site/PublicLayout";
+import { TestimonialMarquee } from "@/components/site/TestimonialMarquee";
 
 import { iconFor } from "@/components/site/icons";
 import { api } from "@/convex/_generated/api";
@@ -547,25 +548,11 @@ function CourseDetail() {
             {/* Reviews */}
             <div>
               <h2 className="text-xl font-extrabold">نظرات دانشجویان</h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                {(courseReviews.length > 0 ? courseReviews : testimonials ?? []).slice(0, 4).map((t) => (
-                  <div key={t._id} className="rounded-2xl border border-border/70 bg-card/60 p-5">
-                    <div className="flex gap-0.5 text-amber-400">
-                      {Array.from({ length: t.rating }).map((_, i) => (
-                        <span key={i}>★</span>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-sm leading-7 text-foreground/90">«{t.text}»</p>
-                    <div className="mt-4 flex items-center gap-3 border-t border-border/60 pt-3">
-                      <InstructorAvatar name={t.name} accent={t.accent} className="size-8 text-[11px]" />
-                      <div>
-                        <p className="text-sm font-bold">{t.name}</p>
-                        <p className="text-xs text-muted-foreground">{t.role}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <TestimonialMarquee
+                className="mt-4"
+                items={courseReviews.length > 0 ? courseReviews : testimonials ?? []}
+                cardWidthClass="w-[82vw] sm:w-[280px] lg:w-[300px]"
+              />
             </div>
 
             {/* FAQ */}
