@@ -1,0 +1,31 @@
+# Genova frontend: build the Vite SPA with Bun, serve the static output with Nginx.
+# Build context is the repository root (see docker/docker-compose.yml).
+
+FROM oven/bun:1-alpine AS build
+WORKDIR /app
+
+# Install dependencies from the lockfile first, so this layer is cached.
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+# Copy the rest of the project (filtered by .dockerignore).
+COPY . .
+
+# Public Convex URL is baked into the client bundle at build time.
+ARG VITE_CONVEX_URL=https://admired-setter-996.eu-west-1.convex.cloud
+ENV VITE_CONVEX_URL=$VITE_CONVEX_URL
+ENV NODE_ENV=production
+
+RUN bun run build
+
+FROM nginx:1.27-alpine AS runtime
+
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1/health || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

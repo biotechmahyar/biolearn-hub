@@ -1,0 +1,58 @@
+# Run the whole Genova project locally with Docker:
+#   cd docker
+#   docker compose up --build -d
+# Then open http://localhost:3000
+
+name: genova
+
+services:
+  # Frontend (Vite build served by Nginx) on http://localhost:3000
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.web
+      args:
+        VITE_CONVEX_URL: ${VITE_CONVEX_URL:-https://admired-setter-996.eu-west-1.convex.cloud}
+    image: genova-web:local
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    restart: unless-stopped
+
+  # PostgreSQL for the local Iran API server
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nibrc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nibrc_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-nibrc}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Iran API server (Hono) on http://localhost:8080
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: genova-iran-server:local
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nibrc}:${POSTGRES_PASSWORD:-nibrc_dev_password}@postgres:5432/${POSTGRES_DB:-nibrc}
+      JWT_SECRET: ${JWT_SECRET:-change-me-local-dev-secret-please}
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:-}
+      SYNC_API_KEY: ${SYNC_API_KEY:-}
+    ports:
+      - "${API_PORT:-8080}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
