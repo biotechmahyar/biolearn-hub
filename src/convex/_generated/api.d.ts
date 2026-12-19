@@ -59,6 +59,8 @@ import type * as genotab_lessons_virology from "../genotab/lessons/virology.js";
 import type * as genotab_model from "../genotab/model.js";
 import type * as genotabCore from "../genotabCore.js";
 import type * as genotabLearning from "../genotabLearning.js";
+import type * as genovaLab from "../genovaLab.js";
+import type * as genovaLabData from "../genovaLabData.js";
 import type * as googleAuth from "../googleAuth.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
@@ -162,6 +164,8 @@ declare const fullApi: ApiFromModules<{
   "genotab/model": typeof genotab_model;
   genotabCore: typeof genotabCore;
   genotabLearning: typeof genotabLearning;
+  genovaLab: typeof genovaLab;
+  genovaLabData: typeof genovaLabData;
   googleAuth: typeof googleAuth;
   http: typeof http;
   inbox: typeof inbox;

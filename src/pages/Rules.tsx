@@ -27,7 +27,7 @@ export default function Rules() {
 
         <h1 className="text-3xl font-extrabold tracking-tight">قوانین، حریم خصوصی و بازگشت وجه</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          Genova ابزار داخلی تیم ماست و اعتماد، مهم‌ترین سرمایهٔ آن. این صفحه
+          ژنوا بخشی از آکادمی علوم زیستی ژنواست و اعتماد، مهم‌ترین سرمایهٔ آن. این صفحه
           شفاف‌سازی می‌کند که چطور با داده‌ها و خریدها رفتار می‌شود.
         </p>
 

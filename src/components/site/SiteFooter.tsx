@@ -10,9 +10,7 @@ export function SiteFooter() {
           <div className="md:col-span-2">
             <BrandLogo />
           <p className="mt-4 max-w-sm text-sm leading-6 text-muted-foreground">
-            Genova پلتفرم داخلی تیم ما برای آموزش تخصصی علوم زیستی است؛
-            ساخته‌شده توسط تیم Genova تا مسیر
-            یادگیری از ترم اول تا امتحان و پژوهش، شفاف و همراهانه باشد.
+            آکادمی علوم زیستی ژنوا بستری برای یادگیری، پژوهش و توسعه فناوری در دنیای علوم زیستی است؛ جایی که دانشجویان، پژوهشگران و متخصصان می‌توانند دانش و مهارت‌های خود را گسترش دهند و ایده‌های علمی را به دستاوردهای واقعی تبدیل کنند.
           </p>
             <div className="mt-5 flex gap-3">
               <a
@@ -40,16 +38,17 @@ export function SiteFooter() {
               <li><Link to="/courses" className="transition-colors hover:text-foreground">دوره‌های آموزشی</Link></li>
               <li><Link to="/tests" className="transition-colors hover:text-foreground">آزمون تعیین سطح و آزمون‌ها</Link></li>
               <li><Link to="/daily-quiz" className="transition-colors hover:text-foreground">کوئیز روزانه</Link></li>
-              <li><Link to="/free-content" className="transition-colors hover:text-foreground">محتوای رایگان</Link></li>
+              <li><Link to="/free-content" className="transition-colors hover:text-foreground">مقالات</Link></li>
               <li><Link to="/dictionary" className="transition-colors hover:text-foreground">دیکشنری تخصصی</Link></li>
               <li><Link to="/verify-certificate" className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"><ShieldCheck className="size-3.5 text-emerald-500" /> اعتبارسنجی مدرک</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-sm font-bold">Genova</h4>
+            <h4 className="text-sm font-bold">ژنوا</h4>
             <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
               <li><Link to="/instructors" className="transition-colors hover:text-foreground">مدرس‌ها و تیم</Link></li>
+              <li><Link to="/genova-lab" className="transition-colors hover:text-foreground">GENOVA LAB (بازی علوم زیستی)</Link></li>
               <li><Link to="/workshops" className="transition-colors hover:text-foreground">کارگاه‌ها و نشست‌ها</Link></li>
               <li><Link to="/products" className="transition-colors hover:text-foreground">محصولات آموزشی</Link></li>
               <li><Link to="/about" className="transition-colors hover:text-foreground">درباره تیم Genova</Link></li>
@@ -71,7 +70,7 @@ export function SiteFooter() {
 
         {/* Copyright at the very bottom */}
         <div className="mt-6 flex flex-col gap-3 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-center sm:text-left">© {new Date().getFullYear()} Genova — ابزار داخلی تیم برای علوم زیستی</p>
+          <p className="text-center sm:text-left">© {new Date().getFullYear()} GENOVA — آکادمی علوم زیستی ژنوا</p>
           <p className="flex items-center gap-1.5 justify-center sm:justify-start">
             طراحی توسط مهیار اسفندیاری — تمامی حقوق این سایت برای تیم Genova محفوظ است.
           </p>

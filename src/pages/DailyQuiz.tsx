@@ -210,7 +210,7 @@ export default function DailyQuiz() {
                   <Link to="/tests">آزمون تعیین سطح کامل</Link>
                 </Button>
                 <Button asChild variant="ghost" className="rounded-full">
-                  <Link to="/free-content">محتوای رایگان</Link>
+                  <Link to="/free-content">مقالات</Link>
                 </Button>
               </div>
             )}

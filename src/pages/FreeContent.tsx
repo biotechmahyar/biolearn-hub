@@ -22,13 +22,12 @@ export default function FreeContent() {
     <PublicLayout>
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="max-w-2xl">
-          <p className="text-sm font-semibold text-primary">محتوای رایگان</p>
+          <p className="text-sm font-semibold text-primary">مقالات ژنوا</p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            یادگیری که قبل از خرید شروع می‌شود
+            یادداشت‌ها و مقالات علوم زیستی
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-[15px]">
-            یادداشت‌های علمی، روش‌های مطالعه، نکات امتحانی، گفت‌وگوها و گزارش
-            نشست‌ها — رایگان برای همه، تا با کیفیت محتوای ما آشنا شوی.
+            مقالات، یادداشت‌های علمی، روش‌های مطالعه، نکات امتحانی و گزارش نشست‌ها — برای مطالعهٔ همه در آکادمی علوم زیستی ژنوا.
           </p>
         </div>
 
@@ -55,7 +54,7 @@ export default function FreeContent() {
         </div>
 
         <p className="mt-6 text-sm text-muted-foreground">
-          {filtered ? `${faNum(filtered.length)} مطلب` : "..."}
+          {filtered ? `${faNum(filtered.length)} مقاله` : "..."}
         </p>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

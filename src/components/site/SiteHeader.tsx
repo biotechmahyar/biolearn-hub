@@ -43,7 +43,7 @@ const BASE_NAV = [
   { to: "/courses", label: "دوره‌ها" },
   { to: "/skills", label: "مهارت‌ها" },
   { to: "/tests", label: "آزمون‌ها" },
-  { to: "/free-content", label: "محتوای رایگان" },
+  { to: "/free-content", label: "مقالات" },
   { to: "/products", label: "محصولات" },
   { to: "/workshops", label: "کارگاه‌ها" },
   { to: "/instructors", label: "اساتید" },

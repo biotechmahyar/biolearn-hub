@@ -350,7 +350,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </div>
             <div className="text-center">
               <p className="text-sm font-bold">صبر کنید…</p>
-              <p className="mt-1 text-xs text-muted-foreground">در حال ورود به Genova</p>
+              <p className="mt-1 text-xs text-muted-foreground">در حال ورود به ژنوا</p>
             </div>
           </motion.div>
         )}
@@ -372,7 +372,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         <Link to="/" className="relative flex items-center gap-3">
           <BrandMark className="" />
           <span className="text-lg font-extrabold">Genova</span>
-          <span className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white/70 backdrop-blur">internal</span>
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white/70 backdrop-blur">آکادمی علوم زیستی ژنوا</span>
         </Link>
         <div className="relative">
           <Dna className="mb-6 size-12 animate-pulse text-emerald-300/80" />
@@ -380,7 +380,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             یک حساب، کل مسیر یادگیری علوم زیستی
           </h1>
           <p className="mt-4 max-w-md text-sm leading-7 text-white/80">
-            یک ورود واحد برای کل پلتفرم Genova: کوئیز روزانه، آزمون تعیین سطح،
+            یک ورود واحد برای کل آکادمی علوم زیستی ژنوا: کوئیز روزانه، آزمون تعیین سطح،
             پروفایل یادگیری شخصی، دوره‌ها و پشتیبانی. همین حساب در ربات تلگرام
             هم فعال می‌شود.
           </p>
@@ -393,7 +393,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           </div>
         </div>
         <p className="relative font-mono text-xs text-white/60">
-          © {new Date().getFullYear()} Genova · internal life-sciences platform
+          © {new Date().getFullYear()} آکادمی علوم زیستی ژنوا · GENOVA
         </p>
       </div>
 

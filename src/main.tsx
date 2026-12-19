@@ -29,6 +29,7 @@ import AuthPage from "./pages/Auth.tsx";
 // waits for a separate JS file to load.
 import VirtualLab from "./pages/VirtualLab.tsx";
 import GenovaGame from "./pages/GenovaGame.tsx";
+import GenovaLab from "./pages/GenovaLab.tsx";
 import GameDisabled from "./pages/GameDisabled.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
 import Admin from "./pages/Admin.tsx";
@@ -171,6 +172,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/virtual-lab/network" element={<BioNetworkExplorer />} />
               <Route path="/virtual-lab/bio-network" element={<BioNetworkExplorer />} />
               <Route path="/game" element={<GenovaGame />} />
+              <Route path="/genova-lab" element={<GenovaLab />} />
               <Route path="/game/disabled" element={<GameDisabled />} />
 
               {/* Catalog */}

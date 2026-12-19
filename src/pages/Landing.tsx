@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,36 +12,32 @@ import { TestimonialMarquee } from "@/components/site/TestimonialMarquee";
 import { iconFor } from "@/components/site/icons";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
-import { accent, faNum, formatPrice } from "@/lib/format";
+import { accent, faNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowUpLeft,
   Award,
-  Coins,
-  FlaskConical,
-  Link2,
-  Pickaxe,
-  BarChart3,
-  BookOpenCheck,
   Bot,
+  BookOpenCheck,
   CheckCircle2,
   ChevronLeft,
   ClipboardList,
   Dna,
   FileText,
+  FlaskConical,
+  Gamepad2,
   GraduationCap,
   HeartHandshake,
   Layers,
   LineChart,
-  MessageCircle,
   Microscope,
   PlayCircle,
+  Rocket,
   Send,
   Sparkles,
   Target,
-  Timer,
   TrendingUp,
   Users,
   Zap,
@@ -51,9 +48,30 @@ import { useMode } from "@/hooks/useMode";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { usePageConfig } from "@/hooks/usePageConfig";
 
+function ActionLink({
+  to,
+  children,
+  className,
+}: {
+  to: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  if (to.startsWith("#") || to.startsWith("http") || to.startsWith("mailto:")) {
+    return (
+      <a href={to} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export default function Landing() {
-  const gameSetting = useQuery(api.siteSettings.getSetting, { key: "game.enabled" });
-  const gameEnabled = gameSetting === null ? true : gameSetting !== false;
   const { isIran } = useMode();
   // Convex queries (used in global mode)
   const categoriesConvex = useQuery(api.content.listCategories);
@@ -87,6 +105,7 @@ export default function Landing() {
   // ── Page config (editable from Site Studio) ──────────────────────────
   const { getSection, isSectionVisible } = usePageConfig("home");
   const hero = getSection("hero");
+  const aboutGenova = getSection("aboutGenova");
   const ecosystem = getSection("ecosystem");
   const catSec = getSection("categories");
   const popSec = getSection("popularCourses");
@@ -97,7 +116,17 @@ export default function Landing() {
   const freeSec = getSection("freeContent");
   const advSec = getSection("advantages");
   const testSec = getSection("testimonials");
+  const collab = getSection("collaborate");
   const cta = getSection("cta");
+
+  const aboutParagraphs = String(aboutGenova.description ?? "")
+    .split("\n\n")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const collabParagraphs = String(collab.description ?? "")
+    .split("\n\n")
+    .map((p) => p.trim())
+    .filter(Boolean);
 
   return (
     <PublicLayout>
@@ -155,14 +184,14 @@ export default function Landing() {
           </svg>
         </div>
 
-        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:pt-8">
+        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-8 sm:px-6 lg:grid-cols-2 lg:items-center lg:pt-12">
           <div>
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
             >
-              <Badge variant="outline" className="mb-5 rounded-full px-3 py-1.5 font-mono text-[12px] font-medium">
+              <Badge variant="outline" className="mb-5 rounded-full px-3 py-1.5 text-[12px] font-semibold">
                 <span className="ml-1.5 inline-flex size-2 rounded-full bg-emerald-500" />
                 {hero.badge as string}
               </Badge>
@@ -171,7 +200,7 @@ export default function Landing() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.05 }}
-              className="text-4xl font-black leading-[1.2] tracking-tight sm:text-5xl lg:text-[3.4rem] text-balance"
+              className="text-4xl font-black leading-[1.25] tracking-tight sm:text-5xl lg:text-[3.2rem] text-balance"
             >
               {hero.title as string}
               <span className="mt-1 block bg-gradient-to-l from-primary to-emerald-600 bg-clip-text text-transparent">
@@ -182,52 +211,58 @@ export default function Landing() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.12 }}
-              className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg"
+              className="mt-5 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg"
             >
               {hero.subtitle as string}
             </motion.p>
+
+            {/* سه محور اصلی ژنوا */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="mt-8 flex flex-wrap items-center gap-3"
+              transition={{ duration: 0.5, delay: 0.18 }}
+              className="mt-7 grid max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-3"
             >
-              <Button asChild size="lg" className="h-12 rounded-full px-7 text-[15px]">
-                <Link to="/courses">
-                  {hero.buttonText as string}
-                  <ArrowLeft className="mr-2 size-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="h-12 rounded-full px-7 text-[15px]">
-                <Link to="/tests">
-                  <Microscope className="ml-2 size-4" />
-                  {hero.secondaryButtonText as string}
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="ghost" className="h-12 rounded-full px-5 text-[15px]">
-                <Link to="/daily-quiz">
-                  <Zap className="ml-2 size-4 text-amber-500" />
-                  {hero.tertiaryButtonText as string}
-                </Link>
-              </Button>
+              {[
+                { icon: GraduationCap, title: "آموزش تخصصی", desc: "دوره‌ها و منابع علوم زیستی" },
+                { icon: Microscope, title: "پژوهش و نوآوری", desc: "آزمایشگاه، مقالات و پروژه" },
+                { icon: Rocket, title: "توسعه فناوری", desc: "از ایده تا دستاورد علمی" },
+              ].map((f) => (
+                <div
+                  key={f.title}
+                  className="rounded-2xl border border-border/70 bg-card/70 px-3 py-3 backdrop-blur"
+                >
+                  <f.icon className="size-5 text-primary" />
+                  <p className="mt-2 text-[13px] font-extrabold">{f.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{f.desc}</p>
+                </div>
+              ))}
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.35 }}
-              className="mt-10 grid max-w-md grid-cols-3 gap-4"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.24 }}
+              className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start"
             >
-              {[
-                [hero.stat1Number as string, hero.stat1Label as string],
-                [hero.stat2Number as string, hero.stat2Label as string],
-                [hero.stat3Number as string, hero.stat3Label as string],
-              ].filter(([n]) => !!n).map(([num, label]) => (
-                <div key={label} className="rounded-2xl border border-border/70 bg-card/70 px-4 py-3 backdrop-blur">
-                  <p className="text-lg font-extrabold text-primary">{num}</p>
-                  <p className="text-xs text-muted-foreground">{label}</p>
-                </div>
-              ))}
+              <div>
+                <Button asChild size="lg" className="h-12 w-full rounded-full px-7 text-[15px] sm:w-auto">
+                  <ActionLink to={(hero.buttonLink as string) || "/courses"}>
+                    {hero.buttonText as string}
+                    <ArrowLeft className="mr-2 size-4" />
+                  </ActionLink>
+                </Button>
+                <p className="mt-2 text-[11px] text-muted-foreground">دسترسی به آکادمی و منابع آموزشی</p>
+              </div>
+              <div>
+                <Button asChild size="lg" variant="outline" className="h-12 w-full rounded-full px-7 text-[15px] sm:w-auto">
+                  <ActionLink to={(hero.secondaryButtonLink as string) || "#collaborate"}>
+                    <HeartHandshake className="ml-2 size-4" />
+                    {hero.secondaryButtonText as string}
+                  </ActionLink>
+                </Button>
+                <p className="mt-2 text-[11px] text-muted-foreground">برای دانشجویان، اساتید و پژوهشگران</p>
+              </div>
             </motion.div>
           </div>
 
@@ -239,7 +274,6 @@ export default function Landing() {
             className="relative hidden lg:block"
           >
             <div className="relative mx-auto aspect-square max-w-md">
-              {/* DNA ring */}
               <div className="absolute inset-0 rounded-[2.5rem] border border-border/60 bg-card/60 shadow-xl shadow-primary/5 backdrop-blur" />
               <div className="absolute inset-6 rounded-[2rem] bg-gradient-to-br from-primary/10 via-transparent to-emerald-500/10" />
 
@@ -264,8 +298,8 @@ export default function Landing() {
                   <ClipboardList className="size-4.5" />
                 </span>
                 <div>
-                  <p className="text-xs font-bold">آزمون تعیین سطح</p>
-                  <p className="text-[11px] text-muted-foreground">تشخیص نقاط ضعف</p>
+                  <p className="text-xs font-bold">مسیر یادگیری</p>
+                  <p className="text-[11px] text-muted-foreground">دوره، آزمون و مقالات</p>
                 </div>
               </motion.div>
 
@@ -275,11 +309,11 @@ export default function Landing() {
                 className="absolute -left-6 top-1/3 flex items-center gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-lg"
               >
                 <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-                  <TrendingUp className="size-4.5" />
+                  <Microscope className="size-4.5" />
                 </span>
                 <div>
-                  <p className="text-xs font-bold">پیشرفت قابل اندازه‌گیری</p>
-                  <p className="text-[11px] text-muted-foreground">میکروب‌شناسی ۷۲٪</p>
+                  <p className="text-xs font-bold">پژوهش و آزمایشگاه</p>
+                  <p className="text-[11px] text-muted-foreground">تجربهٔ علمی تعاملی</p>
                 </div>
               </motion.div>
 
@@ -289,11 +323,11 @@ export default function Landing() {
                 className="absolute -bottom-4 right-8 flex items-center gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-lg"
               >
                 <span className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
-                  <Zap className="size-4.5" />
+                  <Gamepad2 className="size-4.5" />
                 </span>
                 <div>
-                  <p className="text-xs font-bold">کوئیز روزانه</p>
-                  <p className="text-[11px] text-muted-foreground">یک تست در روز + توضیح</p>
+                  <p className="text-xs font-bold">GENOVA LAB</p>
+                  <p className="text-[11px] text-muted-foreground">آزمایشگاهت را بساز</p>
                 </div>
               </motion.div>
             </div>
@@ -312,7 +346,7 @@ export default function Landing() {
           />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
             {[
-              ["محتوای رایگان", BookOpenCheck],
+              ["مقالات", BookOpenCheck],
               ["آشنایی با برند", Sparkles],
               ["عضویت", Users],
               ["آزمون تعیین سطح", ClipboardList],
@@ -340,6 +374,65 @@ export default function Landing() {
                 )}
               </motion.div>
             ))}
+          </div>
+        </div>
+      </section>
+      )}
+
+      {/* ── About Genova ────────────────────────────────────────────────── */}
+      {isSectionVisible("aboutGenova") && (
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-emerald-500/10 p-8"
+          >
+            <div className="absolute -left-10 -top-10 size-40 rounded-full bg-primary/10 blur-2xl" />
+            <div className="relative">
+              <Badge variant="secondary" className="rounded-full">آکادمی علوم زیستی ژنوا</Badge>
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                {[
+                  { icon: Users, title: "تیم و همکاری", desc: "دانشجویان، متخصصان و فعالان علوم زیستی" },
+                  { icon: Microscope, title: "دانش و پژوهش", desc: "یادگیری، پژوهش و تولید محتوای علمی" },
+                  { icon: Sparkles, title: "نوآوری", desc: "ایده‌های علمی تا دستاورد واقعی" },
+                  { icon: HeartHandshake, title: "مشارکت", desc: "رشد ژنوا با همراهی افراد توانمند" },
+                ].map((item) => (
+                  <div key={item.title} className="rounded-2xl border border-border/60 bg-background/70 p-4 backdrop-blur">
+                    <item.icon className="size-5 text-primary" />
+                    <p className="mt-2 text-sm font-bold">{item.title}</p>
+                    <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+
+          <div>
+            <p className="mb-2 text-sm font-semibold text-primary">{aboutGenova.kicker as string}</p>
+            <h2 className="text-2xl font-extrabold leading-9 tracking-tight sm:text-3xl text-balance">
+              {aboutGenova.title as string}
+            </h2>
+            <div className="mt-4 space-y-3 text-sm leading-7 text-muted-foreground sm:text-[15px]">
+              {aboutParagraphs.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+            </div>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button asChild className="rounded-full px-6">
+                <ActionLink to={(aboutGenova.primaryButtonLink as string) || "/about"}>
+                  {aboutGenova.primaryButtonText as string}
+                  <ArrowLeft className="mr-2 size-4" />
+                </ActionLink>
+              </Button>
+              <Button asChild variant="outline" className="rounded-full px-6">
+                <ActionLink to={(aboutGenova.secondaryButtonLink as string) || "#collaborate"}>
+                  <HeartHandshake className="ml-2 size-4" />
+                  {aboutGenova.secondaryButtonText as string}
+                </ActionLink>
+              </Button>
+            </div>
           </div>
         </div>
       </section>
@@ -559,13 +652,13 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Free content ────────────────────────────────────────────────── */}
+      {/* ── Articles (formerly Free content) ────────────────────────────── */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <SectionHeading
           kicker={freeSec.kicker as string}
           title={freeSec.title as string}
           description={freeSec.description as string}
-          actionLabel="همه مطالب"
+          actionLabel="همه مقالات"
           actionTo="/free-content"
         />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -575,13 +668,14 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Promo banners: Virtual Lab (purple) + Compute Game (blue) ────── */}
+      {/* ── Promo banners: Virtual Lab (purple) + GENOVA LAB (teal) ──────── */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Virtual Lab */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
             transition={{ duration: 0.45 }}
           >
             <Link
@@ -594,7 +688,7 @@ export default function Landing() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
                     <FlaskConical className="size-3.5" />
-                    جدید · Virtual Lab
+                    Virtual Lab
                   </span>
                   <ArrowUpLeft className="size-5 text-white/80 transition-transform group-hover:-translate-x-1" />
                 </div>
@@ -622,33 +716,34 @@ export default function Landing() {
             </Link>
           </motion.div>
 
-          {/* Compute Game */}
+          {/* GENOVA LAB */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
             transition={{ duration: 0.45, delay: 0.08 }}
           >
             <Link
-              to={gameEnabled ? "/game" : "/game/disabled"}
-              className="group relative block overflow-hidden rounded-3xl border border-sky-400/30 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 p-6 shadow-lg shadow-sky-900/20 transition-transform hover:-translate-y-1"
+              to="/genova-lab"
+              className="group relative block overflow-hidden rounded-3xl border border-teal-300/30 bg-gradient-to-br from-teal-600 via-emerald-700 to-slate-900 p-6 shadow-lg shadow-teal-900/20 transition-transform hover:-translate-y-1"
             >
               <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(circle_at_85%_15%,rgba(255,255,255,0.35),transparent_45%)]" />
               <span className="pointer-events-none absolute -left-6 -top-8 size-32 rounded-full bg-white/10 blur-2xl" />
               <div className="relative">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
-                    <Link2 className="size-3.5" />
-                    جدید · Compute Game
+                    <Gamepad2 className="size-3.5" />
+                    GENOVA LAB • بازی رسمی ژنوا
                   </span>
                   <ArrowUpLeft className="size-5 text-white/80 transition-transform group-hover:-translate-x-1" />
                 </div>
-                <h3 className="mt-3 text-lg font-black text-white sm:text-xl">بازی بلاکچین ژنوا</h3>
-                <p className="mt-2 max-w-md text-[12px] leading-6 text-sky-50/90">
-                  محاسبات علمی را حل کن و توکن GVA بگیر: محتوای GC، Tm پرایمر، رقت، CFU و مستر‌میکس
-                  PCR. هر پاداش در دفتر کل زنجیره‌ای ثبت و توکن بین دانشجویان قابل معامله است.
+                <h3 className="mt-3 text-lg font-black text-white sm:text-xl">GENOVA LAB — آزمایشگاهت را بساز</h3>
+                <p className="mt-2 max-w-md text-[12px] leading-6 text-teal-50/90">
+                  وارد آزمایشگاه ایزومتریک خودت شو؛ تجهیزات را بچین و جابه‌جا کن، مأموریت‌های علمی را حل کن،
+                  نمونه‌ها را کشف کن، مهارت‌هایت را ارتقا بده و آزمایشگاهت را گام‌به‌گام توسعه بده.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {["محاسبه = توکن", "دفتر کل زنجیره‌ای", "میز معاملات"].map((chip) => (
+                  {["آزمایشگاه تعاملی", "مأموریت علمی", "کشف و مجموعه", "ارتقای تجهیزات"].map((chip) => (
                     <span
                       key={chip}
                       className="rounded-full border border-white/25 px-2.5 py-1 text-[10px] text-white/90"
@@ -658,9 +753,8 @@ export default function Landing() {
                   ))}
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-[10px] text-white/80">
-                  <Coins className="size-3.5" />
-                  <Pickaxe className="size-3.5" />
-                  <span>محاسبه کن، ماین کن، معامله کن</span>
+                  <Dna className="size-4" />
+                  <span>Build Your Lab. Discover Science.</span>
                 </div>
               </div>
             </Link>
@@ -678,7 +772,7 @@ export default function Landing() {
           {[
             { icon: Target, title: "آزمون و تحلیل عملکرد", desc: "بعد از هر آزمون، درصد موضوعی (میکروب‌شناسی، ژنتیک، بیوشیمی...) و نقاط ضعف را می‌بینی." },
             { icon: Layers, title: "پکیج کامل، نه فقط ویدیو", desc: "هر دوره شامل جزوه، تست، فلش‌کارت، آزمون و جلسهٔ رفع اشکال است." },
-            { icon: HeartHandshake, title: "همراهی واقعی", desc: "تیم Genova خودش دانشجوی همین رشته‌هاست؛ پشتیبانی و راهنمایی از جنس تجربهٔ مستقیم." },
+            { icon: HeartHandshake, title: "همراهی واقعی", desc: "تیم ژنوا خودش دانشجوی همین رشته‌هاست؛ پشتیبانی و راهنمایی از جنس تجربهٔ مستقیم." },
             { icon: LineChart, title: "پیشرفت قابل اندازه‌گیری", desc: "پروفایل یادگیری شخصی تو ساخته می‌شود و مسیر بعدی بر اساس نقاط قوت و ضعف پیشنهاد می‌شود." },
           ].map((f) => (
             <Card key={f.title} className="border-border/70 bg-card/70 shadow-sm">
@@ -698,7 +792,7 @@ export default function Landing() {
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         <div className="grid gap-4 lg:grid-cols-3">
           {[
-            { icon: Bot, title: "AI Tutor تخصصی", desc: "پاسخ به سؤالات علوم زیستی در سطح دلخواه، مبتنی بر محتوای تأییدشدهٔ پلتفرم — همین الان فعاله.", to: "/ai-chat" },
+            { icon: Bot, title: "AI Tutor تخصصی", desc: "پاسخ به سؤالات علوم زیستی در سطح دلخواه، مبتنی بر محتوای تأییدشدهٔ آکادمی ژنوا — همین الان فعاله.", to: "/ai-chat" },
             { icon: Send, title: "ربات تلگرام", desc: "کوئیز روزانه، یادآوری کلاس، اطلاع‌رسانی و دیکشنری در تلگرام — ما رو دنبال کنید.", href: "https://t.me/genova_iaut" },
             { icon: Sparkles, title: "مسیر یادگیری شخصی", desc: "پیشنهاد خودکار ویدیو، فلش‌کارت و آزمون بر اساس پروفایل یادگیری تو — فعال و آماده استفاده.", to: "/dashboard" },
           ].map((f) => (
@@ -732,42 +826,96 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Membership CTA ──────────────────────────────────────────────── */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      {/* ── Collaboration ───────────────────────────────────────────────── */}
+      {isSectionVisible("collaborate") && (
+      <section id="collaborate" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6">
+        <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-l from-primary via-teal-700 to-emerald-800 p-8 text-white sm:p-12">
+          <div className="absolute inset-0 bg-lab-grid opacity-20" />
+          <div className="absolute -right-16 -top-16 size-56 rounded-full bg-white/10 blur-3xl" />
+          <div className="absolute -bottom-20 -left-10 size-56 rounded-full bg-emerald-300/10 blur-3xl" />
+          <div className="relative grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+            <div>
+              <Badge className="mb-4 border-0 bg-white/15 text-white backdrop-blur">
+                <HeartHandshake className="ml-1.5 size-3.5" />
+                {collab.kicker as string}
+              </Badge>
+              <h2 className="text-2xl font-extrabold leading-9 sm:text-3xl text-balance">
+                {collab.title as string}
+              </h2>
+              <div className="mt-4 space-y-3 text-sm leading-7 text-white/85 sm:text-[15px]">
+                {collabParagraphs.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+              </div>
+              <div className="mt-6">
+                <Button asChild size="lg" className="h-12 rounded-full bg-white px-7 text-primary hover:bg-white/90">
+                  <ActionLink to={(collab.buttonLink as string) || "/about"}>
+                    {collab.buttonText as string}
+                    <ArrowLeft className="mr-2 size-4" />
+                  </ActionLink>
+                </Button>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              {[
+                { icon: Users, title: "ارتباطات علمی", desc: "گفت‌وگو و هم‌افزایی با دانشجویان، پژوهشگران و مدرسان" },
+                { icon: FlaskConical, title: "پروژه‌های مشترک", desc: "اجرای پروژه‌های علمی و فناورانه در حوزه علوم زیستی" },
+                { icon: GraduationCap, title: "دوره‌ها و کارگاه‌ها", desc: "برگزاری دوره‌ها و کارگاه‌های تخصصی مشترک" },
+                { icon: Award, title: "رشد و نوآوری", desc: "ایجاد فرصت‌های تازه برای یادگیری و خلق ارزش" },
+              ].map((item) => (
+                <div key={item.title} className="flex items-start gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                    <item.icon className="size-4.5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold">{item.title}</p>
+                    <p className="mt-0.5 text-[11px] leading-5 text-white/75">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+      )}
+
+      {/* ── Community CTA ───────────────────────────────────────────────── */}
+      <section className="mx-auto max-w-7xl px-4 pb-16 pt-2 sm:px-6">
         <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-gradient-to-br from-card to-muted/60 p-8 text-center sm:p-14">
           <div className="absolute inset-0 bg-lab-grid opacity-30 [mask-image:radial-gradient(ellipse_at_center,black,transparent)]" />
           <div className="relative">
             <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Dna className="size-7" />
-            </span>              <h2 className="mx-auto mt-5 max-w-2xl text-2xl font-extrabold leading-9 sm:text-3xl text-balance">
-                {cta.title as string}
-              </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
+            </span>
+            <h2 className="mx-auto mt-5 max-w-2xl text-2xl font-extrabold leading-9 sm:text-3xl text-balance">
+              {cta.title as string}
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground sm:text-[15px]">
               {cta.description as string}
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Button asChild size="lg" className="h-12 rounded-full px-8 text-[15px]">
-                <Link to="/auth?returnTo=%2Fdashboard">
+                <ActionLink to={(cta.buttonLink as string) || "/auth?returnTo=%2Fdashboard"}>
                   {cta.buttonText as string}
                   <ArrowUpLeft className="mr-2 size-4" />
-                </Link>
+                </ActionLink>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 rounded-full px-8 text-[15px]">
-                <Link to="/free-content">
-                  <FileText className="ml-2 size-4" />
+                <ActionLink to={(cta.secondaryButtonLink as string) || "/about"}>
+                  <Users className="ml-2 size-4" />
                   {cta.secondaryButtonText as string}
-                </Link>
+                </ActionLink>
               </Button>
             </div>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="size-3.5 text-emerald-500" /> بدون کارت بانکی
+                <CheckCircle2 className="size-3.5 text-emerald-500" /> عضویت رایگان
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="size-3.5 text-emerald-500" /> دسترسی فوری
+                <CheckCircle2 className="size-3.5 text-emerald-500" /> دسترسی فوری به منابع
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="size-3.5 text-emerald-500" /> پشتیبانی واقعی
+                <CheckCircle2 className="size-3.5 text-emerald-500" /> همراهی واقعی تیم ژنوا
               </span>
             </div>
           </div>

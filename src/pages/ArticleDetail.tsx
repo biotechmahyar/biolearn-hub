@@ -56,7 +56,7 @@ export default function ArticleDetail() {
         <nav className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Link to="/" className="hover:text-foreground">خانه</Link>
           <ChevronLeft className="size-3.5" />
-          <Link to="/free-content" className="hover:text-foreground">محتوای رایگان</Link>
+          <Link to="/free-content" className="hover:text-foreground">مقالات</Link>
           <ChevronLeft className="size-3.5" />
           <span className="text-foreground">{article.category}</span>
         </nav>

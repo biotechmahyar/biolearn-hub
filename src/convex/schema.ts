@@ -2144,6 +2144,106 @@ const schema = defineSchema(
       createdAt: NUM(),
     }).index("by_telegramId", ["telegramId"]),
 
+    // ── GENOVA LAB (isometric lab management + science quests) ───────────
+    genovaLabPlayers: defineTable({
+      userId: ID("users"),
+      displayName: STR(),
+      xp: NUM(), // XP inside the current level
+      totalXp: NUM(),
+      level: NUM(),
+      coins: NUM(),
+      labLevel: NUM(),
+      labSlots: NUM(),
+      activeRoom: STR(),
+      soundEnabled: BOOL(),
+      skills: ARR(OBJ({ skillId: STR(), xp: NUM() })),
+      discoveredSpecimens: ARR(STR()),
+      achievements: ARR(STR()),
+      questsCompleted: NUM(),
+      dailyKey: STR(),
+      dailyCompleted: ARR(STR()),
+      lastActiveDay: STR(),
+      createdAt: NUM(),
+      updatedAt: NUM(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_totalXp", ["totalXp"]),
+    genovaLabInventory: defineTable({
+      userId: ID("users"),
+      itemId: STR(),
+      quantity: NUM(),
+      createdAt: NUM(),
+      updatedAt: NUM(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_item", ["userId", "itemId"]),
+    genovaLabLayouts: defineTable({
+      userId: ID("users"),
+      roomId: STR(),
+      placements: ARR(
+        OBJ({
+          id: STR(),
+          itemId: STR(),
+          x: NUM(),
+          y: NUM(),
+          rotation: NUM(),
+        }),
+      ),
+      floorTheme: STR(),
+      wallTheme: STR(),
+      updatedAt: NUM(),
+    }).index("by_user_room", ["userId", "roomId"]),
+    genovaLabQuestProgress: defineTable({
+      userId: ID("users"),
+      questId: STR(),
+      periodKey: STR(),
+      step: NUM(),
+      answers: ARR(STR()),
+      status: UN(L("in_progress"), L("completed")),
+      attempts: NUM(),
+      completedAt: OPT(NUM()),
+      createdAt: NUM(),
+      updatedAt: NUM(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_quest_period", ["userId", "questId", "periodKey"]),
+    genovaLabLedger: defineTable({
+      userId: ID("users"),
+      kind: UN(L("quest_reward"), L("purchase"), L("lab_upgrade"), L("admin_adjust")),
+      xpDelta: NUM(),
+      coinDelta: NUM(),
+      coinBalanceAfter: NUM(),
+      memo: STR(),
+      idempotencyKey: STR(),
+      createdAt: NUM(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_idem", ["idempotencyKey"])
+      .index("by_created", ["createdAt"]),
+    genovaLabEvents: defineTable({
+      userId: ID("users"),
+      type: STR(),
+      meta: OPT(v.any()),
+      createdAt: NUM(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_type", ["type"])
+      .index("by_created", ["createdAt"]),
+    genovaLabNotifications: defineTable({
+      userId: ID("users"),
+      title: STR(),
+      body: STR(),
+      tone: STR(),
+      read: BOOL(),
+      createdAt: NUM(),
+    }).index("by_user", ["userId"]),
+    genovaLabConfig: defineTable({
+      key: STR(),
+      value: v.any(),
+      updatedBy: OPT(ID("users")),
+      updatedAt: NUM(),
+    }).index("by_key", ["key"]),
+
   },
   {
     schemaValidation: false,

@@ -81,7 +81,7 @@ export function HomeScreen({ nav, user }: { nav: MiniNav; user: MiniUser }) {
     { label: "گروهها", icon: Users, onClick: () => nav({ name: "groups" }) },
     { label: "آزمایشگاه مجازی", icon: FlaskConical, onClick: () => { window.open("/lab", "_blank"); } },
     ...(gameEnabled === true
-      ? [{ label: "بازی ژنوا", icon: Pickaxe, onClick: () => { window.open("/game", "_blank"); } }]
+      ? [{ label: "GENOVA LAB", icon: Pickaxe, onClick: () => { window.open("/genova-lab", "_blank"); } }]
       : []),
   ];
 

@@ -14,7 +14,7 @@ export function BrandMark({ className }: { className?: string }) {
     >
       <img
         src={isDark ? "/logo-dark.png" : "/logo-light.png"}
-        alt="Genova logo"
+        alt="آکادمی علوم زیستی ژنوا"
         className="size-full object-contain"
         draggable={false}
       />
@@ -28,11 +28,11 @@ export function BrandLogo({ className, withText = true }: { className?: string; 
       <BrandMark />
       {withText && (
         <span className="flex flex-col leading-none">
-          <span className="text-[15px] font-extrabold tracking-tight">
-            Genova
+          <span className="text-[15px] font-extrabold tracking-[0.12em]">
+            GENOVA
           </span>
-          <span className="text-[10px] font-medium text-muted-foreground">
-            Life-sciences stack · تیم داخلی
+          <span className="mt-1 text-[9.5px] font-medium text-muted-foreground">
+            آموزش • پژوهش • آینده
           </span>
         </span>
       )}

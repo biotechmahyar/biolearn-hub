@@ -64,7 +64,7 @@ function ProfileCompletionInner() {
         <Link to="/" className="relative flex items-center gap-3">
           <BrandMark className="" />
           <span className="text-lg font-extrabold">Genova</span>
-          <span className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white/70 backdrop-blur">internal</span>
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white/70 backdrop-blur">آکادمی علوم زیستی ژنوا</span>
         </Link>
         <div className="relative">
           <Dna className="mb-6 size-12 text-white/70" />
@@ -77,7 +77,7 @@ function ProfileCompletionInner() {
           </p>
         </div>
         <p className="relative font-mono text-xs text-white/60">
-          © {new Date().getFullYear()} Genova · internal life-sciences platform
+          © {new Date().getFullYear()} آکادمی علوم زیستی ژنوا · GENOVA
         </p>
       </div>
 
