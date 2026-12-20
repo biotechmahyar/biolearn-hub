@@ -166,13 +166,13 @@ export async function validateMiniAppInitData(
     .map(([k, value]) => `${k}=${value}`)
     .join("\n");
 
-  // 4. secret = HMAC_SHA256(key = botToken, message = "WebAppData")
-  //    This is the exact key/message order used by both Telegram and Bale.
-  //    Reversing these two values creates a valid-looking but unverifiable
-  //    signature and prevents the Mini App from signing users in.
+  // 4. secret = HMAC_SHA256(key = "WebAppData", message = botToken)
+  //    Per Telegram docs: the constant string "WebAppData" is the HMAC key and
+  //    the bot token is the message. Swapping these two makes every signature
+  //    fail validation.
   const secretKey = await hmacSha256(
-    new TextEncoder().encode(botToken),
-    "WebAppData",
+    new TextEncoder().encode("WebAppData"),
+    botToken,
   );
 
   // 5. computed = HMAC_SHA256(key = secret, message = data_check_string)
