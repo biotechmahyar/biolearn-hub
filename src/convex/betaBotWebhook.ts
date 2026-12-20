@@ -61,12 +61,13 @@ function appUrl(tab: "genotab" | "lab"): string {
 }
 
 function appButtons(tab: "genotab" | "lab"): any[][] {
-  const entry = tab === "lab" ? "🧪 ورود به GENOVA LAB" : "🧬 ورود به ژن‌آموز";
-  const other = tab === "lab" ? { text: "🧬 ژن‌آموز", tab: "genotab" as const } : { text: "🧪 GENOVA LAB", tab: "lab" as const };
-  return [
-    [{ text: entry, web_app: { url: appUrl(tab) } }],
-    [{ text: other.text, web_app: { url: appUrl(other.tab) } }],
-  ];
+  // Telegram Bot API only supports three button styles: primary (blue),
+  // success (green) and danger (red). Purple is not available, so ژن‌آموز
+  // uses primary (blue) as the closest main-action color.
+  const geneBtn = { text: "🧬 ورود به ژن‌آموز", web_app: { url: appUrl("genotab") }, style: "primary" };
+  const labBtn = { text: "🧪 ورود به GENOVA LAB", web_app: { url: appUrl("lab") }, style: "success" };
+  if (tab === "lab") return [[labBtn], [geneBtn]];
+  return [[geneBtn], [labBtn]];
 }
 
 async function sendAppEntry(tok: string, chatId: number, tab: "genotab" | "lab") {
@@ -87,7 +88,7 @@ async function sendAppEntry(tok: string, chatId: number, tab: "genotab" | "lab")
 }
 
 async function sendStartMenu(tok: string, chatId: number, firstName: string) {
-  const welcome = `سلام ${firstName}! 👋\nبه Genova Beta خوش آمدید.\n\nاز دکمه‌های پایین استفاده کن یا مستقیم وارد شو:\n🧬 ژن‌آموز — درس‌های تعاملی زیست‌شناسی\n🧪 GENOVA LAB — بازی آزمایشگاه\n\nورود به هر دو با همین حساب تلگرام است؛ بدون ثبت‌نام در سایت.`;
+  const welcome = `سلام ! 👋\nبه Genova Beta خوش آمدید.\n\nاز دکمه‌های پایین استفاده کن یا مستقیم وارد شو:\n🧬 ژن‌آموز — درس‌های تعاملی زیست‌شناسی\n🧪 GENOVA LAB — بازی آزمایشگاه\n\nورود به هر دو با همین حساب تلگرام است؛ بدون ثبت‌نام در سایت.`;
   const res = await tgCall(tok, "sendMessage", {
     chat_id: chatId,
     text: welcome,
@@ -281,7 +282,7 @@ async function sendAiPostPreview(tok: string, chatId: number, post: AiPost) {
 
 const REPLY_KB = {
   keyboard: [
-    [{ text: "🧬 ژن‌آموز" }, { text: "🧪 آزمایشگاه" }],
+    [{ text: "🧬 ژن‌آموز", style: "primary" }, { text: "🧪 آزمایشگاه", style: "success" }],
     [{ text: "🤖 هوش مصنوعی" }, { text: "💬 ثبت پیام" }],
     [{ text: "👤 پروفایل" }, { text: "💰 اشتراک و سکه" }],
     [{ text: "🔗 معرفی به دوستان" }],
