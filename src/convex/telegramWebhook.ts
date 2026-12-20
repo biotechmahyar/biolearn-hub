@@ -63,6 +63,7 @@ const GENOVA_REPLY_KEYBOARD = {
       { text: "💰 اشتراک و سکه" },
     ],
     [{ text: "🔗 معرفی به دوستان (سکه رایگان)" }],
+    [{ text: "🧪 GENOVA LAB" }],
     [{ text: "🚀 باز کردن Genova" }],
   ],
   resize_keyboard: true,
@@ -77,6 +78,7 @@ function replyTextToCommand(text: string): string | null {
     case "👤 پروفایل": return "cmd_profile";
     case "💰 اشتراک و سکه": return "cmd_genova"; // subscription/coins → open mini app
     case "🔗 معرفی به دوستان (سکه رایگان)": return "cmd_referral";
+    case "🧪 GENOVA LAB": return "cmd_lab";
     case "🚀 باز کردن Genova": return "cmd_genova";
     default: return null;
   }
@@ -417,7 +419,7 @@ async function handleStart(ctx: any, token: string, chatId: number, telegramId: 
     : role === "mentor" ? "\n\n🎓 شما منتور هستید — با /answer به سؤالات پاسخ دهید."
     : "";
 
-  const welcomeMsg = `سلام ${firstName}! 👋\nبه Genova خوش آمدید.\n\nاز دکمه‌های پایین صفحه استفاده کنید یا دستور بفرستید:\n🤖 /ai — هوش مصنوعی\n💬 /ask — ثبت سؤال\n📅 /session — درخواست جلسه${roleLabel}`;
+  const welcomeMsg = `سلام ${firstName}! 👋\nبه Genova خوش آمدید.\n\nاز دکمه‌های پایین صفحه استفاده کنید یا دستور بفرستید:\n🤖 /ai — هوش مصنوعی\n💬 /ask — ثبت سؤال\n📅 /session — درخواست جلسه\n🧪 /lab — بازی GENOVA LAB${roleLabel}`;
 
   // Reference-style layout: two rows of two, one wide referral row, one
   // wide mini-app row — glued to the message keyboard (persistent).
@@ -449,6 +451,7 @@ async function handleHelp(ctx: any, token: string, chatId: number) {
 🎁 /referral — معرفی به دوستان (سکه رایگان)
 /help — نمایش این راهنما
 🚀 /genova — باز کردن Genova
+🧪 /lab — بازی GENOVA LAB
 
 💡 از دکمه‌های چسبیده به کیبورد هم می‌توانید استفاده کنید.`;
 
@@ -670,10 +673,39 @@ async function handleSettings(ctx: any, token: string, chatId: number, telegramI
   });
 }
 
+async function isLabGameEnabled(ctx: any): Promise<boolean> {
+  try {
+    const result = await ctx.runQuery(api.siteSettings.isGenovaLabEnabled, {});
+    return result !== false;
+  } catch {
+    return true;
+  }
+}
+
 async function handleGenova(ctx: any, token: string, chatId: number) {
-  await sendMsg(token, chatId, "🚀 Genova", {
-    inline_keyboard: [[miniAppBtn("🚀 باز کردن Genova", "/mini")]],
-  });
+  const labEnabled = await isLabGameEnabled(ctx);
+  const rows: any[][] = [[miniAppBtn("🚀 باز کردن Genova", "/mini")]];
+  if (labEnabled) rows.push([miniAppBtn("🧪 بازی GENOVA LAB", "/genova-lab")]);
+  await sendMsg(token, chatId, "🚀 Genova", { inline_keyboard: rows });
+}
+
+/** GENOVA LAB entry from the bot. Obeys the admin game toggle. */
+async function handleLab(ctx: any, token: string, chatId: number) {
+  if (!(await isLabGameEnabled(ctx))) {
+    await sendMsg(token, chatId, "🚧 <b>GENOVA LAB</b>\n\nمحیط در حال توسعه است و هنوز در دسترس نیست. به‌زودی برمی‌گردیم!");
+    return;
+  }
+  await sendMsg(
+    token,
+    chatId,
+    "🧪 <b>GENOVA LAB</b>\n\nآزمایشگاهت را بساز، در «شیفت سریع» علمی رقابت کن و نمونه‌ها را کشف کن.\nبرای ورود روی دکمه زیر بزن:",
+    {
+      inline_keyboard: [
+        [miniAppBtn("🧪 ورود به GENOVA LAB", "/genova-lab")],
+        [miniAppBtn("🚀 باز کردن مینی اپ ژنوا", "/mini")],
+      ],
+    },
+  );
 }
 
 /**
@@ -748,6 +780,9 @@ async function handleCallbackQuery(
       break;
     case "cmd_genova":
       await handleGenova(ctx, token, chatId);
+      break;
+    case "cmd_lab":
+      await handleLab(ctx, token, chatId);
       break;
     case "cmd_referral":
       await handleReferral(ctx, token, chatId, telegramId);
@@ -893,6 +928,10 @@ export const handleTelegramWebhook = httpAction(async (ctx, request) => {
         break;
       case "genova":
         await handleGenova(ctx, token, chatId);
+        break;
+      case "lab":
+      case "genovalab":
+        await handleLab(ctx, token, chatId);
         break;
       case "ai":
         await handleAiStart(ctx, token, chatId, telegramId);

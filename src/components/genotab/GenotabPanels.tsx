@@ -123,8 +123,8 @@ export function LeaderboardScreen({ userName }: { userName: string | null }) {
   const rest = items.slice(3);
 
   return (
-    <div className="relative">
-      <div className="relative -mx-4 -mt-3 overflow-hidden rounded-b-[34px] bg-gradient-to-b from-[#18B865] to-[#0E8F52] pb-16 pt-3">
+    <div className="relative mx-auto w-full max-w-2xl">
+      <div className="relative overflow-hidden rounded-[30px] border border-white/10 bg-gradient-to-b from-[#18B865] to-[#0E8F52] pb-16 pt-5 shadow-[0_26px_50px_-28px_rgba(0,0,0,0.95)]">
         <Confetti />
         <div className="relative text-center text-white">
           <h2 className="text-[17px] font-black">جدول امتیازات</h2>
@@ -165,8 +165,8 @@ export function LeaderboardScreen({ userName }: { userName: string | null }) {
         </div>
       </div>
 
-      <div className="-mt-10 px-3">
-        <div className="rounded-[26px] bg-white p-3 shadow-[0_18px_40px_-28px_rgba(6,60,40,0.55)]">
+      <div className="-mt-12 px-3">
+        <div className="rounded-[26px] border border-white/10 bg-white/[0.045] p-3 shadow-[0_22px_46px_-28px_rgba(0,0,0,0.9)] backdrop-blur">
           <div className="mb-1.5 flex items-center gap-1.5 px-1">
             <Trophy className="size-3.5 text-amber-500" />
             <p className="text-[10px] font-extrabold text-slate-500">رتبه‌بندی بر اساس XP واقعی</p>
@@ -226,8 +226,8 @@ export function BadgesScreen({
 }) {
   const earned = achievements.filter((item) => item.earned).length;
   return (
-    <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-l from-[#0E8F52] to-[#18B865] p-4 text-white">
+    <div className="mx-auto w-full max-w-3xl space-y-3">
+      <div className="relative overflow-hidden rounded-[26px] border border-white/10 bg-gradient-to-l from-[#0E8F52] to-[#18B865] p-4 text-white shadow-[0_26px_50px_-28px_rgba(0,0,0,0.95)]">
         <Confetti />
         <div className="relative">
           <p className="text-[15px] font-black">نشان‌های ژن‌آموز</p>
@@ -237,7 +237,7 @@ export function BadgesScreen({
           <Progress value={(earned / Math.max(1, achievements.length)) * 100} tone="white" className="mt-2" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {achievements.map((item) => (
           <div
             key={item.id}

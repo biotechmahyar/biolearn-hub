@@ -32,3 +32,8 @@ dist-ssr
 public/translations/
 src/weglot/metadata-*/
 src/weglot/*.log
+src/weglot/cache/
+
+# Preview screenshots and backups
+preview-*.png
+genova-committed.tar.gz

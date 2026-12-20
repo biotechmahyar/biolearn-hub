@@ -69,6 +69,7 @@ import {
   QuestionsScreen,
   SessionsScreen,
 } from "@/components/miniApp/MentorScreens";
+import { GenovaLabGame } from "@/components/genova-lab/GenovaLabGame";
 
 const TABS: { id: MiniTab; label: string; icon: typeof Home }[] = [
   { id: "home", label: "خانه", icon: Home },
@@ -222,6 +223,11 @@ export default function TelegramMiniApp() {
         return <GroupsScreen onBack={goBack} />;
       case "admin":
         return <AdminScreen onBack={goBack} />;
+      case "game":
+        // GENOVA LAB rendered inside the Mini App so Telegram/Bale session and
+        // initData stay alive (no external browser jump). The game itself also
+        // checks the admin game toggle and shows the development notice.
+        return <GenovaLabGame embedded onExit={goBack} />;
       default:
         return null;
     }
@@ -283,7 +289,7 @@ export default function TelegramMiniApp() {
 
       {/* ── Content ──────────────────────────────────────────────────────── */}
       <main className="flex-1 overflow-y-auto px-3 pb-24 pt-3">
-        <div className="mx-auto max-w-md">{current ? renderScreen(current) : renderTab()}</div>
+        <div className={cn("mx-auto", current?.name === "game" ? "max-w-3xl" : "max-w-md")}>{current ? renderScreen(current) : renderTab()}</div>
       </main>
 
       {/* ── Bottom navigation ────────────────────────────────────────────── */}

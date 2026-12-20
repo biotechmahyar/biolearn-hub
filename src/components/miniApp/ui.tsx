@@ -31,7 +31,8 @@ export type MiniScreen =
   | { name: "questions" }
   | { name: "sessions" }
   | { name: "groups" }
-  | { name: "admin" };
+  | { name: "admin" }
+  | { name: "game" };
 
 /** The five main tabs of the Mini App. */
 export type MiniTab = "home" | "courses" | "learning" | "workshops" | "profile";

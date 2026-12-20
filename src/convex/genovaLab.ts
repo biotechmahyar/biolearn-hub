@@ -14,17 +14,21 @@ import {
   LAB_ITEMS,
   LAB_PROGRESSION_DEFAULT,
   LAB_QUESTS,
+  LAB_QUICK_QUESTIONS,
   LAB_ROOMS,
+  LAB_SHIFT,
   LAB_SKILLS,
   LAB_SPECIMENS,
   findItem,
   findQuest,
+  findQuickQuestion,
   labSlotsFor,
   labUpgradeCost,
   levelTitle,
   periodKeys,
   publicItem,
   publicQuest,
+  publicQuickQuestion,
   questPeriodKey,
   roomUnlocked,
   skillLevelFor,
@@ -94,6 +98,26 @@ function requireUser(user: Doc<"users"> | null): Doc<"users"> {
 
 function isAdminUser(user: Doc<"users">) {
   return user.role === "admin" || user.role === "site_admin";
+}
+
+/** GENOVA LAB follows its switch in the admin «تنظیمات بازی» section (siteSettings genovaLab.enabled). */
+async function isLabEnabled(ctx: QueryCtx) {
+  const row = await ctx.db
+    .query("siteSettings")
+    .withIndex("by_key", (q) => q.eq("key", "genovaLab.enabled"))
+    .first();
+  if (!row) return true;
+  try {
+    return JSON.parse(row.value) !== false;
+  } catch {
+    return true;
+  }
+}
+
+async function ensureLabEnabled(ctx: QueryCtx) {
+  if (!(await isLabEnabled(ctx))) {
+    throw new Error("محیط GENOVA LAB در حال توسعه است و در دسترس نیست.");
+  }
 }
 
 async function addItem(
@@ -196,6 +220,14 @@ export const getState = query({
   args: { roomId: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await getCurrentUser(ctx);
+    if (!(await isLabEnabled(ctx))) {
+      return {
+        authenticated: !!user,
+        disabled: true as const,
+        hasPlayer: false as const,
+        isAdmin: !!user && isAdminUser(user),
+      };
+    }
     if (!user) return { authenticated: false as const };
 
     const player = await getPlayer(ctx, user._id);
@@ -364,6 +396,7 @@ export const getState = query({
 export const getLeaderboard = query({
   args: {},
   handler: async (ctx) => {
+    if (!(await isLabEnabled(ctx))) return [];
     const user = await getCurrentUser(ctx);
     const rows = await ctx.db
       .query("genovaLabPlayers")
@@ -458,6 +491,7 @@ export const bootstrap = mutation({
   args: {},
   handler: async (ctx) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const existing = await getPlayer(ctx, user._id);
     if (existing) return { ok: true, playerId: existing._id, created: false };
 
@@ -533,6 +567,7 @@ export const recordSession = mutation({
   args: {},
   handler: async (ctx) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) return { ok: false };
     const now = Date.now();
@@ -549,6 +584,7 @@ export const setSound = mutation({
   args: { enabled: v.boolean() },
   handler: async (ctx, args) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) return { ok: false };
     await ctx.db.patch(player._id, { soundEnabled: args.enabled, updatedAt: Date.now() });
@@ -560,6 +596,7 @@ export const selectRoom = mutation({
   args: { roomId: v.string() },
   handler: async (ctx, args) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) throw new Error("ابتدا بازی را شروع کن.");
     if (!LAB_ROOMS.some((r) => r.id === args.roomId)) throw new Error("اتاق انتخاب‌شده معتبر نیست.");
@@ -586,6 +623,7 @@ export const saveLayout = mutation({
   },
   handler: async (ctx, args) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) throw new Error("ابتدا بازی را شروع کن.");
     if (!LAB_ROOMS.some((r) => r.id === args.roomId)) throw new Error("اتاق انتخاب‌شده معتبر نیست.");
@@ -672,6 +710,7 @@ export const purchaseItem = mutation({
   args: { itemId: v.string(), requestId: v.string() },
   handler: async (ctx, args) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) throw new Error("ابتدا بازی را شروع کن.");
     const requestId = cleanRequestId(args.requestId);
@@ -712,6 +751,7 @@ export const upgradeLab = mutation({
   args: { requestId: v.string() },
   handler: async (ctx, args) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) throw new Error("ابتدا بازی را شروع کن.");
     const requestId = cleanRequestId(args.requestId);
@@ -768,6 +808,7 @@ export const submitQuestAnswer = mutation({
   },
   handler: async (ctx, args) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const player = await getPlayer(ctx, user._id);
     if (!player) throw new Error("ابتدا بازی را شروع کن.");
     cleanRequestId(args.requestId);
@@ -1079,10 +1120,291 @@ export const submitQuestAnswer = mutation({
   },
 });
 
+/* ───────────────────────── Quick Shift (شیفت سریع) ───────────────────────── */
+
+export const startChallenge = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await ensureLabEnabled(ctx);
+    const user = requireUser(await getCurrentUser(ctx));
+    const player = await getPlayer(ctx, user._id);
+    if (!player) throw new Error("ابتدا بازی را شروع کن.");
+
+    const now = Date.now();
+    const keys = periodKeys(now);
+    const rows = await ctx.db
+      .query("genovaLabChallenges")
+      .withIndex("by_user_day", (q) => q.eq("userId", user._id).eq("dayKey", keys.dayKey))
+      .collect();
+
+    const active = rows.find((r) => r.status === "active");
+    if (active && now - active.updatedAt < LAB_SHIFT.ttlMs) {
+      const questions = active.questionIds
+        .map((id) => findQuickQuestion(id))
+        .filter((q): q is (typeof LAB_QUICK_QUESTIONS)[number] => !!q)
+        .map(publicQuickQuestion);
+      return {
+        challengeId: active._id,
+        questions,
+        secondsPerQuestion: LAB_SHIFT.secondsPerQuestion,
+        dailyLimit: LAB_SHIFT.dailyLimit,
+        usedToday: rows.length,
+        index: active.index,
+        correct: active.correct,
+        combo: active.combo,
+        bestCombo: active.bestCombo,
+        resumed: true,
+      };
+    }
+    if (active) {
+      await ctx.db.patch(active._id, { status: "expired", updatedAt: now });
+    }
+    if (rows.length >= LAB_SHIFT.dailyLimit) {
+      throw new Error("سهمیهٔ شیفت سریع امروز پر شده است. فردا دوباره برگرد.");
+    }
+
+    const pool = LAB_QUICK_QUESTIONS.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const picked = pool.slice(0, LAB_SHIFT.questionCount);
+    const questionIds = picked.map((q) => q.id);
+    const challengeId = await ctx.db.insert("genovaLabChallenges", {
+      userId: user._id,
+      questionIds,
+      index: 0,
+      correct: 0,
+      wrong: 0,
+      combo: 0,
+      bestCombo: 0,
+      status: "active",
+      xpEarned: 0,
+      coinsEarned: 0,
+      dayKey: keys.dayKey,
+      answers: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    await logEvent(ctx, user._id, "challenge_started", { challengeId }, now);
+    return {
+      challengeId,
+      questions: picked.map(publicQuickQuestion),
+      secondsPerQuestion: LAB_SHIFT.secondsPerQuestion,
+      dailyLimit: LAB_SHIFT.dailyLimit,
+      usedToday: rows.length + 1,
+      index: 0,
+      correct: 0,
+      combo: 0,
+      bestCombo: 0,
+      resumed: false,
+    };
+  },
+});
+
+export const answerChallenge = mutation({
+  args: {
+    challengeId: v.id("genovaLabChallenges"),
+    questionId: v.string(),
+    optionId: v.string(),
+    requestId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await ensureLabEnabled(ctx);
+    const user = requireUser(await getCurrentUser(ctx));
+    cleanRequestId(args.requestId);
+    const player = await getPlayer(ctx, user._id);
+    if (!player) throw new Error("ابتدا بازی را شروع کن.");
+
+    const challenge = await ctx.db.get(args.challengeId);
+    if (!challenge || challenge.userId !== user._id) throw new Error("شیفت سریع پیدا نشد.");
+    if (challenge.status !== "active") throw new Error("این شیفت سریع تمام شده است. شیفت جدید شروع کن.");
+    const now = Date.now();
+    if (now - challenge.updatedAt > LAB_SHIFT.ttlMs) {
+      await ctx.db.patch(challenge._id, { status: "expired", updatedAt: now });
+      throw new Error("زمان این شیفت سریع تمام شد. شیفت جدید شروع کن.");
+    }
+    const currentQuestionId = challenge.questionIds[challenge.index];
+    if (!currentQuestionId || currentQuestionId !== args.questionId) {
+      throw new Error("این سؤال دیگر فعال نیست.");
+    }
+    const question = findQuickQuestion(currentQuestionId);
+    if (!question) throw new Error("سؤال پیدا نشد.");
+    if (args.optionId !== "timeout" && !question.options.some((o) => o.id === args.optionId)) {
+      throw new Error("گزینهٔ انتخابی معتبر نیست.");
+    }
+
+    const isCorrect = args.optionId === question.correct;
+    const combo = isCorrect ? challenge.combo + 1 : 0;
+    const bestCombo = Math.max(challenge.bestCombo, combo);
+    const correct = challenge.correct + (isCorrect ? 1 : 0);
+    const wrong = challenge.wrong + (isCorrect ? 0 : 1);
+    const nextIndex = challenge.index + 1;
+    const answers = [...challenge.answers, { questionId: question.id, optionId: args.optionId, correct: isCorrect }];
+    const done = nextIndex >= challenge.questionIds.length;
+
+    await logEvent(
+      ctx,
+      user._id,
+      "challenge_answer",
+      { challengeId: challenge._id, questionId: question.id, correct: isCorrect },
+      now,
+    );
+
+    if (!done) {
+      await ctx.db.patch(challenge._id, {
+        index: nextIndex,
+        correct,
+        wrong,
+        combo,
+        bestCombo,
+        answers,
+        updatedAt: now,
+      });
+      return {
+        correct: isCorrect,
+        done: false as const,
+        correctOptionId: question.correct,
+        explanation: question.explanation,
+        index: nextIndex,
+        combo,
+        bestCombo,
+      };
+    }
+
+    // Final question: settle the reward exactly once for this challenge.
+    const rewardKey = `challenge:${challenge._id}`;
+    const already = await ctx.db
+      .query("genovaLabLedger")
+      .withIndex("by_idem", (q) => q.eq("idempotencyKey", rewardKey))
+      .first();
+    if (already) throw new Error("پاداش این شیفت قبلاً ثبت شده است.");
+
+    const cfg = await getConfig(ctx);
+    const allCorrect = correct === challenge.questionIds.length;
+    const xpGain = correct * LAB_SHIFT.xpPerCorrect + bestCombo * LAB_SHIFT.comboBonusXp + (allCorrect ? LAB_SHIFT.allCorrectBonusXp : 0);
+    const coinGain = correct * LAB_SHIFT.coinsPerCorrect + Math.floor(bestCombo / 2) + (allCorrect ? LAB_SHIFT.allCorrectBonusCoins : 0);
+
+    let level = player.level;
+    let xp = player.xp + xpGain;
+    const totalXp = player.totalXp + xpGain;
+    let leveledTo = player.level;
+    while (level < cfg.maxLevel) {
+      const needed = xpForLevel(level, cfg);
+      if (xp < needed) break;
+      xp -= needed;
+      level += 1;
+      leveledTo = level;
+    }
+    if (level >= cfg.maxLevel) xp = Math.min(xp, xpForLevel(cfg.maxLevel, cfg));
+
+    const coins = player.coins + coinGain;
+    const skillsMap = new Map<string, number>();
+    for (const s of player.skills) skillsMap.set(s.skillId, s.xp);
+    for (const s of LAB_SKILLS) if (!skillsMap.has(s.id)) skillsMap.set(s.id, 0);
+    for (const a of answers) {
+      if (!a.correct) continue;
+      const q = findQuickQuestion(a.questionId);
+      if (!q) continue;
+      skillsMap.set(q.skill, (skillsMap.get(q.skill) ?? 0) + LAB_SHIFT.skillXpPerCorrect);
+    }
+    const skills = LAB_SKILLS.map((s) => ({ skillId: s.id, xp: skillsMap.get(s.id) ?? 0 }));
+    const keys = periodKeys(now);
+
+    await ctx.db.patch(player._id, {
+      xp,
+      totalXp,
+      level,
+      coins,
+      skills,
+      lastActiveDay: keys.dayKey,
+      updatedAt: now,
+    });
+    await ctx.db.patch(challenge._id, {
+      index: nextIndex,
+      correct,
+      wrong,
+      combo,
+      bestCombo,
+      answers,
+      status: "completed",
+      xpEarned: xpGain,
+      coinsEarned: coinGain,
+      completedAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("genovaLabLedger", {
+      userId: user._id,
+      kind: "challenge_reward",
+      xpDelta: xpGain,
+      coinDelta: coinGain,
+      coinBalanceAfter: coins,
+      memo: `پاداش شیفت سریع (${correct} از ${challenge.questionIds.length} پاسخ درست)`,
+      idempotencyKey: rewardKey,
+      createdAt: now,
+    });
+    await logEvent(
+      ctx,
+      user._id,
+      "challenge_completed",
+      { challengeId: challenge._id, correct, total: challenge.questionIds.length, bestCombo, xp: xpGain, coins: coinGain },
+      now,
+    );
+    await notify(
+      ctx,
+      user._id,
+      allCorrect ? "شیفت بی‌نقص!" : "شیفت سریع کامل شد",
+      `${correct} پاسخ درست از ${challenge.questionIds.length} · +${xpGain} XP و +${coinGain} سکه`,
+      "reward",
+      now,
+    );
+    if (leveledTo > player.level) {
+      await notify(
+        ctx,
+        user._id,
+        `سطح ${leveledTo} — ${levelTitle(leveledTo).fa}`,
+        "سطح جدیدی از آزمایشگاه برایت باز شد.",
+        "success",
+        now,
+      );
+    }
+
+    return {
+      correct: isCorrect,
+      done: true as const,
+      correctOptionId: question.correct,
+      explanation: question.explanation,
+      index: nextIndex,
+      combo,
+      bestCombo,
+      rewards: {
+        xp: xpGain,
+        coins: coinGain,
+        levelUp: leveledTo > player.level,
+        oldLevel: player.level,
+        newLevel: leveledTo,
+        newTitle: levelTitle(leveledTo).fa,
+        allCorrect,
+        correctCount: correct,
+        totalQuestions: challenge.questionIds.length,
+        bestCombo,
+      },
+      player: {
+        level,
+        xp,
+        xpNeeded: xpForLevel(level, cfg),
+        totalXp,
+        coins,
+      },
+    };
+  },
+});
+
 export const markNotificationsRead = mutation({
   args: {},
   handler: async (ctx) => {
     const user = requireUser(await getCurrentUser(ctx));
+    await ensureLabEnabled(ctx);
     const rows = await ctx.db
       .query("genovaLabNotifications")
       .withIndex("by_user", (q) => q.eq("userId", user._id))

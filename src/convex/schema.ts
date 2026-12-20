@@ -2143,6 +2143,16 @@ const schema = defineSchema(
       payload: OPT(v.any()),
       createdAt: NUM(),
     }).index("by_telegramId", ["telegramId"]),
+    // Beta bot app identities — mapped to an internal app-only user document.
+    // Deliberately separate from site accounts and site Telegram linking.
+    betaAppUsers: defineTable({
+      telegramId: NUM(),
+      userId: ID("users"),
+      firstName: OPT(STR()),
+      username: OPT(STR()),
+      createdAt: NUM(),
+      updatedAt: NUM(),
+    }).index("by_telegramId", ["telegramId"]).index("by_user", ["userId"]),
 
     // ── GENOVA LAB (isometric lab management + science quests) ───────────
     genovaLabPlayers: defineTable({
@@ -2209,7 +2219,7 @@ const schema = defineSchema(
       .index("by_user_quest_period", ["userId", "questId", "periodKey"]),
     genovaLabLedger: defineTable({
       userId: ID("users"),
-      kind: UN(L("quest_reward"), L("purchase"), L("lab_upgrade"), L("admin_adjust")),
+      kind: UN(L("quest_reward"), L("challenge_reward"), L("purchase"), L("lab_upgrade"), L("admin_adjust")),
       xpDelta: NUM(),
       coinDelta: NUM(),
       coinBalanceAfter: NUM(),
@@ -2243,6 +2253,25 @@ const schema = defineSchema(
       updatedBy: OPT(ID("users")),
       updatedAt: NUM(),
     }).index("by_key", ["key"]),
+    genovaLabChallenges: defineTable({
+      userId: ID("users"),
+      questionIds: ARR(STR()),
+      index: NUM(),
+      correct: NUM(),
+      wrong: NUM(),
+      combo: NUM(),
+      bestCombo: NUM(),
+      status: UN(L("active"), L("completed"), L("expired")),
+      xpEarned: NUM(),
+      coinsEarned: NUM(),
+      dayKey: STR(),
+      answers: ARR(OBJ({ questionId: STR(), optionId: STR(), correct: BOOL() })),
+      createdAt: NUM(),
+      updatedAt: NUM(),
+      completedAt: OPT(NUM()),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_day", ["userId", "dayKey"]),
 
   },
   {

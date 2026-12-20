@@ -77,16 +77,16 @@ export function LessonPlayer({
 
   if (view === undefined) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-emerald-600" />
+      <div className="gt-app dark flex min-h-screen items-center justify-center bg-[#06110f]">
+        <Loader2 className="size-6 animate-spin text-emerald-300" />
       </div>
     );
   }
   if (view === null) {
     return (
-      <div className="p-6 text-center">
-        <p className="text-sm font-bold text-slate-600">این درس یافت نشد.</p>
-        <button type="button" onClick={onExit} className="mt-3 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white">
+      <div className="gt-app dark flex min-h-screen flex-col items-center justify-center bg-[#06110f] p-6 text-center">
+        <p className="text-sm font-bold text-white/70">این درس یافت نشد.</p>
+        <button type="button" onClick={onExit} className="mt-3 rounded-full bg-gradient-to-l from-amber-300 via-amber-400 to-orange-400 px-5 py-2 text-xs font-black text-[#241503]">
           بازگشت
         </button>
       </div>
@@ -170,13 +170,17 @@ export function LessonPlayer({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F2F7F3]" dir="rtl">
-      <header className="sticky top-0 z-20 bg-gradient-to-l from-[#16B364] via-[#119C55] to-[#0B7A43] text-white shadow-[0_14px_30px_-24px_rgba(11,122,67,0.9)]">
+    <div className="gt-app dark relative flex min-h-screen flex-col bg-[#06110f] text-white" dir="rtl">
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -top-40 right-1/4 size-[520px] rounded-full bg-emerald-500/15 blur-[150px]" />
+        <div className="absolute -bottom-40 -left-20 size-[440px] rounded-full bg-amber-500/10 blur-[150px]" />
+      </div>
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#061310]/90 text-white backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2.5">
           <button
             type="button"
             onClick={onExit}
-            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             title="خروج از درس"
           >
             <ChevronRight className="size-4" />
@@ -187,16 +191,16 @@ export function LessonPlayer({
               <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${Math.round((doneSteps / totalSteps) * 100)}%` }} />
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[10px] font-extrabold text-rose-600 shadow-sm">
-            <Heart className="size-3.5 fill-rose-500 text-rose-500" /> {faNum(view.stats.hearts)}
+          <span className="inline-flex items-center gap-1 rounded-full border border-rose-300/25 bg-rose-400/10 px-2.5 py-1.5 text-[10px] font-extrabold text-rose-200">
+            <Heart className="size-3.5 fill-rose-400 text-rose-400" /> {faNum(view.stats.hearts)}
           </span>
-          <span className="hidden items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[10px] font-extrabold text-white sm:inline-flex">
+          <span className="hidden items-center gap-1 rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-1.5 text-[10px] font-extrabold text-amber-200 sm:inline-flex">
             <Sparkles className="size-3.5" /> {faNum(view.stats.totalXp)} XP
           </span>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4">
+      <main className="relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5">
         {phase === "cards" && card ? (
           <div className="space-y-4">
             {cardIndex === 0 ? (

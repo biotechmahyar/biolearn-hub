@@ -324,5 +324,64 @@ export const toggleGame = mutation({
   },
 });
 
+// ── GENOVA LAB toggle ───────────────────────────────────────────────────────
+// The game has its own switch inside the same admin «تنظیمات بازی» section so
+// the legacy blockchain game toggle does not block it (and vice versa).
+
+export const isGenovaLabEnabled = query({
+  args: {},
+  handler: async (ctx) => {
+    const row = await ctx.db
+      .query("siteSettings")
+      .withIndex("by_key", (q) => q.eq("key", "genovaLab.enabled"))
+      .first();
+    if (!row) return true; // default: enabled
+    try {
+      return JSON.parse(row.value) !== false;
+    } catch {
+      return true;
+    }
+  },
+});
+
+export const toggleGenovaLab = mutation({
+  args: { enabled: v.boolean() },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user || (user.role !== "admin" && user.role !== "site_admin")) {
+      throw new Error("دسترسی مدیریتی لازم است.");
+    }
+
+    const existing = await ctx.db
+      .query("siteSettings")
+      .withIndex("by_key", (q) => q.eq("key", "genovaLab.enabled"))
+      .first();
+
+    const value = JSON.stringify(args.enabled);
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        value,
+        updatedBy: user._id,
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("siteSettings", {
+        key: "genovaLab.enabled",
+        value,
+        description: "فعال/غیرفعال بودن بازی GENOVA LAB",
+        updatedBy: user._id,
+        updatedAt: Date.now(),
+      });
+    }
+
+    await logAudit(ctx, user, "genova_lab.toggle", "genovaLab", undefined, {
+      enabled: args.enabled,
+    });
+
+    return { ok: true };
+  },
+});
+
 /** Export logAudit for use in other modules */
 export { logAudit };

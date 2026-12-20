@@ -4,26 +4,26 @@ import { faNum } from "@/lib/format";
 
 export type GenotabScreen = "home" | "path" | "leaderboard" | "badges" | "review";
 
-/** Soft confetti used behind the green hero / leaderboard surfaces. */
+/** Soft confetti used behind the hero / result surfaces. */
 export function Confetti({ className }: { className?: string }) {
   const dots = [
-    { x: 8, y: 18, c: "#A7F3D0", r: 18, s: 6 },
-    { x: 20, y: 64, c: "#FDE68A", r: 45, s: 5 },
+    { x: 8, y: 18, c: "#FCD34D", r: 18, s: 6 },
+    { x: 20, y: 64, c: "#6EE7B7", r: 45, s: 5 },
     { x: 31, y: 12, c: "#FFFFFF", r: 10, s: 4 },
-    { x: 44, y: 78, c: "#BAE6FD", r: 70, s: 5 },
+    { x: 44, y: 78, c: "#7DD3FC", r: 70, s: 5 },
     { x: 57, y: 22, c: "#FDE68A", r: 30, s: 4 },
     { x: 68, y: 66, c: "#FFFFFF", r: 55, s: 6 },
     { x: 79, y: 16, c: "#A7F3D0", r: 25, s: 5 },
-    { x: 90, y: 52, c: "#FBCFE8", r: 60, s: 4 },
+    { x: 90, y: 52, c: "#FBBF24", r: 60, s: 4 },
     { x: 12, y: 86, c: "#FFFFFF", r: 35, s: 3 },
-    { x: 62, y: 90, c: "#A7F3D0", r: 15, s: 4 },
+    { x: 62, y: 90, c: "#6EE7B7", r: 15, s: 4 },
   ];
   return (
     <div className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)} aria-hidden>
       {dots.map((dot, index) => (
         <span
           key={index}
-          className="absolute block rounded-[2px] opacity-70"
+          className="absolute block rounded-[2px] opacity-60"
           style={{
             left: `${dot.x}%`,
             top: `${dot.y}%`,
@@ -38,7 +38,7 @@ export function Confetti({ className }: { className?: string }) {
   );
 }
 
-/** Yellow lightning + number, used for every XP figure. */
+/** Lightning + number, used for every XP figure. */
 export function XpAmount({ value, className }: { value: number; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1 font-extrabold tabular-nums", className)}>
@@ -48,15 +48,34 @@ export function XpAmount({ value, className }: { value: number; className?: stri
   );
 }
 
-export function Progress({ value, className, tone = "green" }: { value: number; className?: string; tone?: "green" | "white" | "amber" }) {
+export function Progress({
+  value,
+  className,
+  tone = "green",
+}: {
+  value: number;
+  className?: string;
+  tone?: "green" | "white" | "amber";
+}) {
+  const pct = Math.max(0, Math.min(100, value));
   return (
-    <div className={cn("h-2 w-full overflow-hidden rounded-full", tone === "white" ? "bg-white/25" : "bg-slate-200/70", className)}>
+    <div
+      className={cn(
+        "h-2 w-full overflow-hidden rounded-full",
+        tone === "white" ? "bg-white/20" : "bg-white/10",
+        className,
+      )}
+    >
       <div
         className={cn(
           "h-full rounded-full transition-all duration-500",
-          tone === "white" ? "bg-white" : tone === "amber" ? "bg-amber-400" : "bg-[#12B76A]",
+          tone === "white"
+            ? "bg-white"
+            : tone === "amber"
+              ? "bg-gradient-to-l from-amber-300 to-orange-400"
+              : "bg-gradient-to-l from-emerald-300 to-teal-400",
         )}
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+        style={{ width: `${pct}%` }}
       />
     </div>
   );
@@ -70,7 +89,7 @@ const NAV_ITEMS: { id: GenotabScreen | "resume"; label: string; icon: typeof Hou
   { id: "badges", label: "نشان‌ها", icon: Award },
 ];
 
-/** Floating dark pill nav, matching the reference app shell. */
+/** Floating dark dock with an elevated gold active tab, matching GENOVA LAB. */
 export function BottomNav({
   active,
   onNavigate,
@@ -83,43 +102,73 @@ export function BottomNav({
   resumeDisabled?: boolean;
 }) {
   return (
-    <nav className="fixed inset-x-0 bottom-3 z-40 mx-auto flex w-[min(94%,430px)] items-center justify-between rounded-[26px] bg-[#0B1512]/95 px-3 py-1.5 shadow-[0_18px_40px_-16px_rgba(3,20,14,0.7)] backdrop-blur-xl">
-      {NAV_ITEMS.map((item) => {
-        if (item.id === "resume") {
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={onResume}
-              disabled={resumeDisabled}
-              title={item.label}
-              className="-mt-6 flex size-12 cursor-pointer items-center justify-center rounded-full bg-[#12B76A] text-white shadow-[0_10px_24px_-8px_rgba(18,183,106,0.9)] ring-4 ring-[#F2F7F3] transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
-            >
-              <Play className="size-5 fill-white" />
-            </button>
-          );
-        }
-        const isActive = active === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onNavigate(item.id as GenotabScreen)}
-            className={cn(
-              "flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[9px] font-bold transition-colors",
-              isActive ? "text-white" : "text-white/45 hover:text-white/75",
-            )}
-          >
-            <item.icon className={cn("size-5", isActive && "text-[#34D399]")} />
-            {item.label}
-          </button>
-        );
-      })}
+    <nav
+      className="absolute bottom-0 left-1/2 z-40 w-full max-w-[520px] -translate-x-1/2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      aria-label="منوی ژن‌آموز"
+    >
+      <div className="relative rounded-[30px] border border-white/10 bg-[#081714]/95 px-1.5 pb-2 pt-2 shadow-[0_28px_60px_-14px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl">
+        <span className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-amber-300/60 to-transparent" />
+        <div className="flex items-end justify-between gap-0.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            if (item.id === "resume") {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={onResume}
+                  disabled={resumeDisabled}
+                  className="group flex min-w-0 flex-1 flex-col items-center gap-1 pb-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                  title={item.label}
+                >
+                  <span className="relative -mt-7 flex size-14 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-orange-500 text-[#241503] shadow-[0_16px_34px_-8px_rgba(251,191,36,0.85)] ring-4 ring-[#081714] transition-transform group-hover:scale-105 group-active:scale-95">
+                    <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-amber-100/70" />
+                    <Play className="size-6 fill-[#241503]" />
+                  </span>
+                  <span className="text-[9px] font-black text-amber-200/90">{item.label}</span>
+                </button>
+              );
+            }
+            const isActive = active === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id as GenotabScreen)}
+                className="group relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl pb-0.5 pt-1"
+                aria-current={isActive ? "page" : undefined}
+              >
+                {isActive && (
+                  <span className="pointer-events-none absolute -top-5 size-16 rounded-full bg-amber-400/25 blur-2xl" />
+                )}
+                <span
+                  className={cn(
+                    "relative flex size-10 items-center justify-center rounded-2xl transition-all duration-300",
+                    isActive
+                      ? "-translate-y-3 border border-amber-100/60 bg-gradient-to-br from-amber-200 via-amber-400 to-orange-500 text-[#241503] shadow-[0_12px_28px_-8px_rgba(251,191,36,0.8)]"
+                      : "bg-white/[0.045] text-white/55 group-hover:bg-white/[0.09] group-hover:text-white/85",
+                  )}
+                >
+                  <Icon className={isActive ? "size-[20px]" : "size-[18px]"} strokeWidth={isActive ? 2.6 : 2.1} />
+                </span>
+                <span
+                  className={cn(
+                    "text-[9px] font-bold transition-colors",
+                    isActive ? "text-amber-100" : "text-white/45 group-hover:text-white/70",
+                  )}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </nav>
   );
 }
 
-/** Colored topic tile (Variables / Loops / Functions rhythm of the reference). */
+/** Dark glass topic tile. */
 export function TopicTile({
   title,
   caption,
@@ -136,25 +185,25 @@ export function TopicTile({
   onClick: () => void;
 }) {
   const tints: Record<string, string> = {
-    emerald: "bg-emerald-50 text-emerald-700",
-    sky: "bg-sky-50 text-sky-700",
-    violet: "bg-violet-50 text-violet-700",
-    amber: "bg-amber-50 text-amber-700",
-    rose: "bg-rose-50 text-rose-700",
-    teal: "bg-teal-50 text-teal-700",
+    emerald: "bg-emerald-400/15 text-emerald-300",
+    sky: "bg-sky-400/15 text-sky-300",
+    violet: "bg-violet-400/15 text-violet-300",
+    amber: "bg-amber-400/15 text-amber-300",
+    rose: "bg-rose-400/15 text-rose-300",
+    teal: "bg-teal-400/15 text-teal-300",
   };
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-slate-100 bg-white p-3 text-right transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-16px_rgba(6,60,40,0.5)]",
-        locked && "opacity-60",
+        "group flex cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 text-right backdrop-blur transition-all hover:-translate-y-0.5 hover:border-amber-300/25 hover:bg-white/[0.07]",
+        locked && "opacity-55",
       )}
     >
       <span className={cn("flex size-9 items-center justify-center rounded-xl text-base", tints[tint])}>{icon}</span>
-      <span className="text-[11.5px] font-extrabold leading-5 text-slate-800">{title}</span>
-      <span className="text-[9.5px] font-semibold text-slate-400">{caption}</span>
+      <span className="text-[11.5px] font-extrabold leading-5 text-white/90">{title}</span>
+      <span className="text-[9.5px] font-semibold text-white/40">{caption}</span>
     </button>
   );
 }
