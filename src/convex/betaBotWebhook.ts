@@ -47,6 +47,58 @@ async function tgCall(token: string, method: string, body: any): Promise<any> {
   }
 }
 
+// ── Bot app (ژن‌آموز + GENOVA LAB) ───────────────────────────────────────────
+// A bot-only version of the learning app. It opens inside Telegram, signs the
+// user in with their Telegram account and never shows the site home, the site
+// address or any registration screen.
+function appUrl(tab: "genotab" | "lab"): string {
+  const base = (
+    process.env.BETA_APP_URL?.trim() ||
+    process.env.SITE_URL?.trim() ||
+    "https://genova-4i5572.freebuff.site"
+  ).replace(/\/+$/, "");
+  return `${base}/bot-app?tab=${tab}`;
+}
+
+function appButtons(tab: "genotab" | "lab"): any[][] {
+  const entry = tab === "lab" ? "🧪 ورود به GENOVA LAB" : "🧬 ورود به ژن‌آموز";
+  const other = tab === "lab" ? { text: "🧬 ژن‌آموز", tab: "genotab" as const } : { text: "🧪 GENOVA LAB", tab: "lab" as const };
+  return [
+    [{ text: entry, web_app: { url: appUrl(tab) } }],
+    [{ text: other.text, web_app: { url: appUrl(other.tab) } }],
+  ];
+}
+
+async function sendAppEntry(tok: string, chatId: number, tab: "genotab" | "lab") {
+  const isLab = tab === "lab";
+  const text = isLab
+    ? "🧪 <b>GENOVA LAB</b>\n\nآزمایشگاهت را بساز، شیفت سریع بازی کن و مأموریت‌های علمی را حل کن.\n\n✨ ورود مستقیم با حساب تلگرام — بدون ثبت‌نام و بدون رفتن به سایت."
+    : "🧬 <b>ژن‌آموز</b>\n\nدرس‌های تعاملی زیست‌شناسی را یاد بگیر، تمرین کن و امتیاز جمع کن.\n\n✨ ورود مستقیم با حساب تلگرام — بدون ثبت‌نام و بدون رفتن به سایت.";
+  // web_app buttons open the in-Telegram app. If Telegram rejects the URL (domain not set yet), fall back to a plain link.
+  const res = await tgCall(tok, "sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: appButtons(tab) },
+  });
+  if (res?.ok) return;
+  const fallback = appButtons(tab).map((row) => row.map((btn: any) => ({ text: btn.text, url: btn.web_app.url })));
+  await tgCall(tok, "sendMessage", { chat_id: chatId, text, parse_mode: "HTML", reply_markup: { inline_keyboard: fallback } });
+}
+
+async function sendStartMenu(tok: string, chatId: number, firstName: string) {
+  const welcome = `سلام ${firstName}! 👋\nبه Genova Beta خوش آمدید.\n\nاز دکمه‌های پایین استفاده کن یا مستقیم وارد شو:\n🧬 ژن‌آموز — درس‌های تعاملی زیست‌شناسی\n🧪 GENOVA LAB — بازی آزمایشگاه\n\nورود به هر دو با همین حساب تلگرام است؛ بدون ثبت‌نام در سایت.`;
+  const res = await tgCall(tok, "sendMessage", {
+    chat_id: chatId,
+    text: welcome,
+    parse_mode: "HTML",
+    reply_markup: { ...REPLY_KB, inline_keyboard: appButtons("genotab") },
+  });
+  if (res?.ok) return;
+  const fallback = appButtons("genotab").map((row) => row.map((btn: any) => ({ text: btn.text, url: btn.web_app.url })));
+  await tgCall(tok, "sendMessage", { chat_id: chatId, text: welcome, parse_mode: "HTML", reply_markup: { ...REPLY_KB, inline_keyboard: fallback } });
+}
+
 // ── Admin: AI post builder ──────────────────────────────────────────────────
 type AiPost = {
   topic?: string;
@@ -229,6 +281,7 @@ async function sendAiPostPreview(tok: string, chatId: number, post: AiPost) {
 
 const REPLY_KB = {
   keyboard: [
+    [{ text: "🧬 ژن‌آموز" }, { text: "🧪 آزمایشگاه" }],
     [{ text: "🤖 هوش مصنوعی" }, { text: "💬 ثبت پیام" }],
     [{ text: "👤 پروفایل" }, { text: "💰 اشتراک و سکه" }],
     [{ text: "🔗 معرفی به دوستان" }],
@@ -243,6 +296,8 @@ const AI_CANCEL_KB = {
 
 function replyToCmd(text: string): string | null {
   switch (text) {
+    case "🧬 ژن‌آموز": return "cmd_genotab";
+    case "🧪 آزمایشگاه": return "cmd_lab";
     case "🤖 هوش مصنوعی": return "cmd_ai";
     case "💬 ثبت پیام": return "cmd_ask";
     case "👤 پروفایل": return "cmd_profile";
@@ -377,6 +432,10 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
         await showSub(ctx, tok, chatId, telegramId);
       } else if (data === "cmd_referral") {
         await showReferral(ctx, tok, chatId, telegramId);
+      } else if (data === "cmd_genotab") {
+        await sendAppEntry(tok, chatId, "genotab");
+      } else if (data === "cmd_lab") {
+        await sendAppEntry(tok, chatId, "lab");
       } else if (data === "cmd_cancel") {
         await ctx.runMutation(internal.betaBot.clearPending, { telegramId });
         await sendMsg(tok, chatId, "✅ لغو شد.", REPLY_KB);
@@ -558,8 +617,7 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
     const isMem = await checkChannelMember(tok, telegramId);
     await ctx.runMutation(internal.betaBot.setChannelMember, { telegramId, isMember: isMem });
 
-    const welcome = `سلام ${firstName}! 👋\nبه Genova Beta خوش آمدید.\n\nاز دکمه‌های پایین استفاده کنید:`;
-    await sendMsg(tok, chatId, welcome, REPLY_KB);
+    await sendStartMenu(tok, chatId, firstName);
     return new Response("ok", { status: 200 });
   }
 
@@ -589,6 +647,14 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
   }
   if (text === "/referral") {
     await showReferral(ctx, tok, chatId, telegramId);
+    return new Response("ok", { status: 200 });
+  }
+  if (text === "/genotab" || text === "/app" || text === "/learn") {
+    await sendAppEntry(tok, chatId, "genotab");
+    return new Response("ok", { status: 200 });
+  }
+  if (text === "/lab" || text === "/labgame") {
+    await sendAppEntry(tok, chatId, "lab");
     return new Response("ok", { status: 200 });
   }
   if (text.startsWith("/broadcast ")) {
@@ -622,7 +688,13 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
     return new Response("ok", { status: 200 });
   }
   if (text === "/help") {
-    await sendMsg(tok, chatId, "📖 راهنمای Genova Beta\n\n🤖 هوش مصنوعی — سؤال از AI\n💬 ثبت پیام — ثبت پیام/سؤال\n👤 پروفایل — مشاهده پروفایل\n💰 اشتراک و سکه — اعتبار و اشتراک\n🔗 معرفی به دوستان — کسب اعتبار", REPLY_KB);
+    const help = "📖 راهنمای Genova Beta\n\n🧬 ژن‌آموز — یادگیری تعاملی زیست‌شناسی\n🧪 آزمایشگاه — بازی GENOVA LAB\n🤖 هوش مصنوعی — سؤال از AI\n💬 ثبت پیام — ثبت پیام/سؤال\n👤 پروفایل — مشاهده پروفایل\n💰 اشتراک و سکه — اعتبار و اشتراک\n🔗 معرفی به دوستان — کسب اعتبار\n\nژن‌آموز و آزمایشگاه مستقیم داخل تلگرام باز می‌شوند؛ بدون ثبت‌نام در سایت.";
+    const res = await tgCall(tok, "sendMessage", {
+      chat_id: chatId,
+      text: help,
+      reply_markup: { ...REPLY_KB, inline_keyboard: appButtons("genotab") },
+    });
+    if (!res?.ok) await sendMsg(tok, chatId, help, REPLY_KB);
     return new Response("ok", { status: 200 });
   }
 
@@ -811,6 +883,14 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
   }
   if (cmd === "cmd_referral") {
     await showReferral(ctx, tok, chatId, telegramId);
+    return new Response("ok", { status: 200 });
+  }
+  if (cmd === "cmd_genotab") {
+    await sendAppEntry(tok, chatId, "genotab");
+    return new Response("ok", { status: 200 });
+  }
+  if (cmd === "cmd_lab") {
+    await sendAppEntry(tok, chatId, "lab");
     return new Response("ok", { status: 200 });
   }
 

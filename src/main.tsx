@@ -41,6 +41,7 @@ import ContentStudio from "./pages/panels/ContentStudio.tsx";
 import TelegramBotPanel from "./pages/panels/TelegramBotPanel.tsx";
 import BaleBotPanel from "./pages/panels/BaleBotPanel.tsx";
 import TelegramMiniApp from "./pages/TelegramMiniApp.tsx";
+import BotApp from "./pages/BotApp.tsx";
 import TelegramAdminCenter from "./pages/panels/TelegramAdminCenter.tsx";
 import ProfileCompletion from "./pages/ProfileCompletion.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -363,6 +364,9 @@ createRoot(document.getElementById("root")!).render(
 
               {/* Telegram Mini App (public) */}
               <Route path="/mini" element={<TelegramMiniApp />} />
+
+              {/* Beta bot app — bot-only ژن‌آموز + GENOVA LAB (no site header/home/registration) */}
+              <Route path="/bot-app" element={<BotApp />} />
 
               {/* Admin Marketplace Panel */}
               <Route

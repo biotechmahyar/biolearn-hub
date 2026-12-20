@@ -1006,6 +1006,323 @@ export const LAB_QUESTS: LabQuestDef[] = [
   },
 ];
 
+// ── Quick Shift (شیفت سریع) — timed rapid-fire mini game ────────────────
+// Answers stay on the server; `publicQuickQuestion` strips them before the
+// question reaches the browser.
+export type LabQuickQuestionDef = {
+  id: string;
+  skill: string;
+  difficulty: "مقدماتی" | "متوسط" | "پیشرفته";
+  prompt: string;
+  options: LabQuestOption[];
+  correct: string;
+  explanation: string;
+};
+
+export const LAB_SHIFT = {
+  questionCount: 6,
+  secondsPerQuestion: 12,
+  dailyLimit: 3,
+  xpPerCorrect: 6,
+  coinsPerCorrect: 2,
+  comboBonusXp: 3,
+  allCorrectBonusXp: 10,
+  allCorrectBonusCoins: 6,
+  skillXpPerCorrect: 8,
+  ttlMs: 20 * 60 * 1000,
+};
+
+export const LAB_QUICK_QUESTIONS: LabQuickQuestionDef[] = [
+  {
+    id: "shift_gp_stain", skill: "microbiology", difficulty: "مقدماتی",
+    prompt: "باکتری گرم مثبت در رنگ‌آمیزی گرم با چه رنگی دیده می‌شود؟",
+    options: [
+      { id: "a", label: "صورتی تا قرمز" },
+      { id: "b", label: "بنفش تیره" },
+      { id: "c", label: "سبز روشن" },
+      { id: "d", label: "بی‌رنگ" },
+    ],
+    correct: "b",
+    explanation: "گرم مثبت‌ها رنگ کریستال ویوله را نگه می‌دارند و بنفش دیده می‌شوند؛ گرم منفی‌ها با سافرانین صورتی تا قرمز می‌شوند.",
+  },
+  {
+    id: "shift_agar", skill: "microbiology", difficulty: "مقدماتی",
+    prompt: "برای ساخت محیط کشت جامد در پلیت پتری از کدام ماده استفاده می‌شود؟",
+    options: [
+      { id: "a", label: "آگار" },
+      { id: "b", label: "گلوکز" },
+      { id: "c", label: "سدیم کلرید" },
+      { id: "d", label: "اتانول" },
+    ],
+    correct: "a",
+    explanation: "آگار یک پلی‌ساکارید است که در آب حل و ژل می‌شود و محیط جامد مناسب کشت می‌سازد؛ بیشتر باکتری‌ها آن را تجزیه نمی‌کنند.",
+  },
+  {
+    id: "shift_autoclave", skill: "techniques", difficulty: "مقدماتی",
+    prompt: "روش معمول استریل‌سازی محیط کشت و ظروف شیشه‌ای کدام است؟",
+    options: [
+      { id: "a", label: "اتوکلاو با بخار ۱۲۱ درجهٔ سانتی‌گراد" },
+      { id: "b", label: "نگهداری در فریزر ۲۰- درجه" },
+      { id: "c", label: "تابش UV به مدت ۱۰ ثانیه" },
+      { id: "d", label: "شست‌وشو با آب سرد" },
+    ],
+    correct: "a",
+    explanation: "اتوکلاو با بخار تحت فشار در ۱۲۱ درجه به مدت ۱۵ تا ۲۰ دقیقه اسپور باکتری‌ها را هم از بین می‌برد.",
+  },
+  {
+    id: "shift_pipette", skill: "techniques", difficulty: "مقدماتی",
+    prompt: "برای برداشتن دقیق ۲۵۰ میکرولیتر محلول کدام ابزار مناسب‌تر است؟",
+    options: [
+      { id: "a", label: "پیپت پاستور" },
+      { id: "b", label: "میکروپیپت با محدودهٔ ۱۰۰ تا ۱۰۰۰ میکرولیتر" },
+      { id: "c", label: "بشر ۲۵۰ میلی‌لیتری" },
+      { id: "d", label: "لولهٔ آزمایش بدون درجه" },
+    ],
+    correct: "b",
+    explanation: "میکروپیپت ۱۰۰ تا ۱۰۰۰ میکرولیتر برای حجم ۲۵۰ میکرولیتر دقیق است؛ همیشه محدودهٔ مناسب را انتخاب کن.",
+  },
+  {
+    id: "shift_pcr_anneal", skill: "molecular", difficulty: "متوسط",
+    prompt: "مرحلهٔ اتصال (Annealing) در PCR معمولاً در چه محدودهٔ دمایی انجام می‌شود؟",
+    options: [
+      { id: "a", label: "۹۴ تا ۹۸ درجه" },
+      { id: "b", label: "۵۰ تا ۶۵ درجه" },
+      { id: "c", label: "۷۲ درجه" },
+      { id: "d", label: "۴ درجه" },
+    ],
+    correct: "b",
+    explanation: "در مرحلهٔ اتصال، دما به حدود ۵۰ تا ۶۵ درجه می‌رسد تا پرایمرها به توالی مکمل خود بچسبند.",
+  },
+  {
+    id: "shift_pcr_denature", skill: "molecular", difficulty: "مقدماتی",
+    prompt: "گرم‌کردن DNA تا ۹۴ درجه در PCR چه نتیجه‌ای دارد؟",
+    options: [
+      { id: "a", label: "دو رشتهٔ DNA از هم جدا می‌شوند" },
+      { id: "b", label: "پرایمرها به هم متصل می‌شوند" },
+      { id: "c", label: "رشتهٔ جدید DNA ساخته می‌شود" },
+      { id: "d", label: "آنزیم DNA پلیمراز فعال‌تر می‌شود" },
+    ],
+    correct: "a",
+    explanation: "مرحلهٔ دناتوراسیون با شکستن پیوندهای هیدروژنی، دو رشتهٔ DNA را برای اتصال پرایمرها از هم جدا می‌کند.",
+  },
+  {
+    id: "shift_dna_pair", skill: "genetics", difficulty: "مقدماتی",
+    prompt: "در مولکول DNA، آدنین با کدام باز جفت می‌شود؟",
+    options: [
+      { id: "a", label: "تیمین" },
+      { id: "b", label: "گوانین" },
+      { id: "c", label: "سیتوزین" },
+      { id: "d", label: "یوراسیل" },
+    ],
+    correct: "a",
+    explanation: "در DNA آدنین با تیمین (دو پیوند هیدروژنی) و گوانین با سیتوزین (سه پیوند) جفت می‌شود.",
+  },
+  {
+    id: "shift_rna_base", skill: "genetics", difficulty: "مقدماتی",
+    prompt: "در RNA به جای تیمین کدام باز وجود دارد؟",
+    options: [
+      { id: "a", label: "آدنین" },
+      { id: "b", label: "یوراسیل" },
+      { id: "c", label: "گوانین" },
+      { id: "d", label: "سیتوزین" },
+    ],
+    correct: "b",
+    explanation: "در RNA بازهای آدنین، گوانین، سیتوزین و یوراسیل وجود دارند؛ یوراسیل جای تیمین را می‌گیرد.",
+  },
+  {
+    id: "shift_mrna", skill: "molecular", difficulty: "مقدماتی",
+    prompt: "کدام مولکول پیام ژنتیکی را از هسته به ریبوزوم می‌برد؟",
+    options: [
+      { id: "a", label: "tRNA" },
+      { id: "b", label: "mRNA" },
+      { id: "c", label: "rRNA" },
+      { id: "d", label: "DNA" },
+    ],
+    correct: "b",
+    explanation: "mRNA نسخهٔ ژن را از هسته به سیتوپلاسم می‌آورد و ریبوزوم بر اساس آن پروتئین می‌سازد.",
+  },
+  {
+    id: "shift_mito", skill: "cell", difficulty: "مقدماتی",
+    prompt: "بخش اصلی ATP سلول در کدام اندامک ساخته می‌شود؟",
+    options: [
+      { id: "a", label: "میتوکندری" },
+      { id: "b", label: "لیزوزوم" },
+      { id: "c", label: "دستگاه گلژی" },
+      { id: "d", label: "هسته" },
+    ],
+    correct: "a",
+    explanation: "میتوکندری با زنجیرهٔ انتقال الکترون و فسفریلاسیون اکسایشی بیشتر ATP سلول را تولید می‌کند.",
+  },
+  {
+    id: "shift_ribosome", skill: "cell", difficulty: "مقدماتی",
+    prompt: "وظیفهٔ اصلی ریبوزوم چیست؟",
+    options: [
+      { id: "a", label: "تولید انرژی" },
+      { id: "b", label: "ساخت پروتئین" },
+      { id: "c", label: "تجزیهٔ چربی‌ها" },
+      { id: "d", label: "ذخیرهٔ DNA" },
+    ],
+    correct: "b",
+    explanation: "ریبوزوم با خواندن mRNA و اتصال اسیدهای آمینه، زنجیرهٔ پروتئینی را می‌سازد.",
+  },
+  {
+    id: "shift_bact_wall", skill: "microbiology", difficulty: "مقدماتی",
+    prompt: "کدام ساختار در باکتری وجود دارد اما در سلول جانوری نیست؟",
+    options: [
+      { id: "a", label: "دیوارهٔ سلولی پپتیدوگلیکانی" },
+      { id: "b", label: "غشای پلاسمایی" },
+      { id: "c", label: "ریبوزوم" },
+      { id: "d", label: "DNA" },
+    ],
+    correct: "a",
+    explanation: "باکتری‌ها دیوارهٔ پپتیدوگلیکانی دارند که شکل سلول را حفظ می‌کند؛ سلول جانوری دیوارهٔ سلولی ندارد.",
+  },
+  {
+    id: "shift_ph", skill: "biochem", difficulty: "متوسط",
+    prompt: "اگر غلظت یون هیدروژن محلولی ۱۰⁻³ مولار باشد، pH آن چند است؟",
+    options: [
+      { id: "a", label: "۳" },
+      { id: "b", label: "۷" },
+      { id: "c", label: "۱۱" },
+      { id: "d", label: "۲" },
+    ],
+    correct: "a",
+    explanation: "pH برابر منفی لگاریتم غلظت H⁺ است: ‎-log(10⁻³) = ۳؛ پس محلول اسیدی است.",
+  },
+  {
+    id: "shift_enzyme", skill: "biochem", difficulty: "متوسط",
+    prompt: "آنزیم‌ها سرعت واکنش را چگونه افزایش می‌دهند؟",
+    options: [
+      { id: "a", label: "با افزایش انرژی فعال‌سازی" },
+      { id: "b", label: "با کاهش انرژی فعال‌سازی" },
+      { id: "c", label: "با مصرف شدن در واکنش" },
+      { id: "d", label: "با تغییر محصول نهایی" },
+    ],
+    correct: "b",
+    explanation: "آنزیم‌ها با تثبیت حالت گذار، انرژی فعال‌سازی را کم می‌کنند و واکنش سریع‌تر پیش می‌رود؛ خودشان مصرف نمی‌شوند.",
+  },
+  {
+    id: "shift_centrifuge", skill: "techniques", difficulty: "مقدماتی",
+    prompt: "کاربرد اصلی سانتریفیوژ در آزمایشگاه چیست؟",
+    options: [
+      { id: "a", label: "جداسازی اجزا بر اساس چگالی با نیروی گریز از مرکز" },
+      { id: "b", label: "استریل‌کردن محیط کشت با بخار" },
+      { id: "c", label: "اندازه‌گیری جذب نور محلول" },
+      { id: "d", label: "تکثیر قطعهٔ DNA" },
+    ],
+    correct: "a",
+    explanation: "سانتریفیوژ با چرخش سریع، ذرات سنگین‌تر مثل سلول‌ها را از مایع کم‌چگال‌تر جدا می‌کند.",
+  },
+  {
+    id: "shift_microscope", skill: "techniques", difficulty: "مقدماتی",
+    prompt: "برای مشاهدهٔ باکتری با میکروسکوپ نوری معمولاً کدام عدسی شیئی استفاده می‌شود؟",
+    options: [
+      { id: "a", label: "۴x" },
+      { id: "b", label: "۱۰x" },
+      { id: "c", label: "۱۰۰x (روغنی)" },
+      { id: "d", label: "۱x" },
+    ],
+    correct: "c",
+    explanation: "باکتری‌ها بسیار کوچک‌اند و برای دیدنشان معمولاً از عدسی ۱۰۰x همراه روغن غوطه‌وری استفاده می‌شود.",
+  },
+  {
+    id: "shift_dilution", skill: "techniques", difficulty: "متوسط",
+    prompt: "رقت ۱۰⁻² یعنی یک بخش نمونه با چند بخش رقیق‌کننده مخلوط شده است؟",
+    options: [
+      { id: "a", label: "۹ بخش" },
+      { id: "b", label: "۹۹ بخش" },
+      { id: "c", label: "۱۰ بخش" },
+      { id: "d", label: "۱۰۰ بخش" },
+    ],
+    correct: "b",
+    explanation: "رقت ۱۰⁻² یعنی نسبت ۱ به ۱۰۰؛ پس ۱ بخش نمونه با ۹۹ بخش رقیق‌کننده مخلوط می‌شود.",
+  },
+  {
+    id: "shift_mutation", skill: "genetics", difficulty: "متوسط",
+    prompt: "نقش جهش‌ها در جمعیت‌های زیستی چیست؟",
+    options: [
+      { id: "a", label: "ایجاد تنوع ژنتیکی به‌عنوان مادهٔ خام انتخاب طبیعی" },
+      { id: "b", label: "حذف کامل همهٔ تنوع‌ها" },
+      { id: "c", label: "تضمین بقای همهٔ افراد" },
+      { id: "d", label: "جلوگیری از تکامل" },
+    ],
+    correct: "a",
+    explanation: "جهش‌ها تغییرات تصادفی در DNA ایجاد می‌کنند؛ این تنوع به انتخاب طبیعی فرصت می‌دهد و موتور تکامل است.",
+  },
+  {
+    id: "shift_peptide", skill: "biochem", difficulty: "مقدماتی",
+    prompt: "پیوند میان اسیدهای آمینه در زنجیرهٔ پروتئینی چه نام دارد؟",
+    options: [
+      { id: "a", label: "پیوند هیدروژنی" },
+      { id: "b", label: "پیوند پپتیدی" },
+      { id: "c", label: "پیوند گلیکوزیدی" },
+      { id: "d", label: "پیوند فسفودی‌استر" },
+    ],
+    correct: "b",
+    explanation: "بین گروه کربوکسیل یک اسید آمینه و گروه آمین اسید آمینهٔ بعدی پیوند پپتیدی ساخته می‌شود.",
+  },
+  {
+    id: "shift_electro", skill: "molecular", difficulty: "متوسط",
+    prompt: "در الکتروفورز ژل آگارز، قطعات کوچک‌تر DNA چه حرکتی دارند؟",
+    options: [
+      { id: "a", label: "سریع‌تر حرکت می‌کنند و دورتر از چاهک می‌روند" },
+      { id: "b", label: "آهسته‌تر حرکت می‌کنند و نزدیک چاهک می‌مانند" },
+      { id: "c", label: "به سمت قطب منفی برمی‌گردند" },
+      { id: "d", label: "در ژل حرکت نمی‌کنند" },
+    ],
+    correct: "a",
+    explanation: "شبکهٔ ژل برای قطعات کوچک‌تر مانع کمتری است؛ آن‌ها سریع‌تر پیش می‌روند و باندشان پایین‌تر دیده می‌شود.",
+  },
+  {
+    id: "shift_biosafety", skill: "techniques", difficulty: "مقدماتی",
+    prompt: "کدام مورد بخش ضروری کار ایمن با نمونهٔ بیولوژیک است؟",
+    options: [
+      { id: "a", label: "خوردن و آشامیدن کنار میز کار" },
+      { id: "b", label: "شست‌وشوی دست، تمیزکاری سطح و دفع ایمن زباله" },
+      { id: "c", label: "گذاشتن سرپیپت روی میز" },
+      { id: "d", label: "ریختن نمونه در سینک معمولی" },
+    ],
+    correct: "b",
+    explanation: "ایمنی زیستی با شست‌وشوی دست، رعایت لباس و سطح مناسب و دفع درست زباله‌های زیستی حفظ می‌شود.",
+  },
+  {
+    id: "shift_blast", skill: "bioinformatics", difficulty: "متوسط",
+    prompt: "ابزار BLAST در بیوانفورماتیک برای چه کاری است؟",
+    options: [
+      { id: "a", label: "جست‌وجوی شباهت توالی‌ها در پایگاه داده" },
+      { id: "b", label: "رسم ساختار سه‌بعدی پروتئین از صفر" },
+      { id: "c", label: "شمارش دستی کلنی‌ها روی پلیت" },
+      { id: "d", label: "ساخت پرایمر برای PCR" },
+    ],
+    correct: "a",
+    explanation: "BLAST توالی پرس‌وجو را با توالی‌های پایگاه داده مقایسه می‌کند و مشابهت‌ها را با امتیاز و E-value نشان می‌دهد.",
+  },
+  {
+    id: "shift_gel_percent", skill: "molecular", difficulty: "متوسط",
+    prompt: "برای جداسازی قطعات ۵۰۰ تا ۳۰۰۰ جفت‌باز در الکتروفورز، کدام درصد ژل آگارز مناسب است؟",
+    options: [
+      { id: "a", label: "۰٫۲ درصد" },
+      { id: "b", label: "۱ درصد" },
+      { id: "c", label: "۳ درصد" },
+      { id: "d", label: "۵ درصد" },
+    ],
+    correct: "b",
+    explanation: "ژل ۱٪ آگارز برای قطعات ۵۰۰ تا ۳۰۰۰ جفت‌باز جداسازی خوبی می‌دهد؛ ژل غلیظ‌تر برای قطعات کوچک‌تر است.",
+  },
+  {
+    id: "shift_gram_neg", skill: "microbiology", difficulty: "مقدماتی",
+    prompt: "باکتری گرم منفی در رنگ‌آمیزی گرم چه رنگی دیده می‌شود؟",
+    options: [
+      { id: "a", label: "صورتی تا قرمز" },
+      { id: "b", label: "بنفش تیره" },
+      { id: "c", label: "سبز متالیک" },
+      { id: "d", label: "سیاه" },
+    ],
+    correct: "a",
+    explanation: "گرم منفی‌ها در مرحلهٔ رنگ‌زدایی کریستال ویوله را از دست می‌دهند و با سافرانین صورتی تا قرمز می‌شوند.",
+  },
+];
+
 /** Current daily quest ids do not rotate; each daily quest resets each day. */
 export const LAB_ACHIEVEMENTS = [
   { id: "first_steps", title: "اولین قدم علمی", description: "اولین مأموریت علمی را کامل کن.", icon: "sparkles" },
@@ -1129,4 +1446,20 @@ export function findItem(id: string) {
 
 export function findSpecimen(id: string) {
   return LAB_SPECIMENS.find((s) => s.id === id);
+}
+
+export function findQuickQuestion(id: string) {
+  return LAB_QUICK_QUESTIONS.find((q) => q.id === id);
+}
+
+export function publicQuickQuestion(question: LabQuickQuestionDef) {
+  const skill = LAB_SKILLS.find((s) => s.id === question.skill);
+  return {
+    id: question.id,
+    skill: question.skill,
+    skillName: skill?.name ?? question.skill,
+    difficulty: question.difficulty,
+    prompt: question.prompt,
+    options: question.options.map((o) => ({ id: o.id, label: o.label })),
+  };
 }

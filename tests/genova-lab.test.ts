@@ -3,7 +3,9 @@ import {
   LAB_ITEMS,
   LAB_PROGRESSION_DEFAULT,
   LAB_QUESTS,
+  LAB_QUICK_QUESTIONS,
   LAB_ROOMS,
+  LAB_SHIFT,
   LAB_SKILLS,
   LAB_SPECIMENS,
   labSlotsFor,
@@ -11,6 +13,7 @@ import {
   levelTitle,
   periodKeys,
   publicQuest,
+  publicQuickQuestion,
   skillLevelFor,
   xpForLevel,
 } from "../src/convex/genovaLabData";
@@ -87,6 +90,36 @@ describe("GENOVA LAB content integrity", () => {
     expect(labSlotsFor(10)).toBe(18);
     expect(labUpgradeCost(1)).toBe(180);
     expect(labUpgradeCost(2)).toBeGreaterThan(labUpgradeCost(1));
+  });
+});
+
+describe("GENOVA LAB Quick Shift questions", () => {
+  test("question pool is large enough and ids are unique", () => {
+    const ids = LAB_QUICK_QUESTIONS.map((q) => q.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(LAB_QUICK_QUESTIONS.length).toBeGreaterThanOrEqual(LAB_SHIFT.questionCount * 3);
+    expect(LAB_SHIFT.questionCount).toBeGreaterThan(0);
+  });
+
+  test("each question has a valid answer, options and skill", () => {
+    const skillIds = new Set(LAB_SKILLS.map((s) => s.id));
+    for (const q of LAB_QUICK_QUESTIONS) {
+      expect(skillIds.has(q.skill)).toBe(true);
+      expect(q.options.length).toBe(4);
+      const optionIds = q.options.map((o) => o.id);
+      expect(new Set(optionIds).size).toBe(optionIds.length);
+      expect(optionIds).toContain(q.correct);
+      expect(q.explanation.length).toBeGreaterThan(15);
+    }
+  });
+
+  test("publicQuickQuestion hides answers and explanations", () => {
+    for (const q of LAB_QUICK_QUESTIONS) {
+      const json = JSON.stringify(publicQuickQuestion(q));
+      expect(json).not.toContain("\"correct\"");
+      expect(json).not.toContain("\"explanation\"");
+      expect(json).toContain("\"prompt\"");
+    }
   });
 });
 

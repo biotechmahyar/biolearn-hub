@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { faNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { drawEquipment } from "@/lib/genova-lab/art";
+import { spriteUrl } from "@/lib/genova-lab/sprites";
 import type {
   LabAchievement,
   LabItem,
@@ -78,12 +79,13 @@ export const SKILL_COLORS: Record<string, string> = {
   bioinformatics: "from-indigo-500 to-blue-700",
 };
 
-/** Tiny live canvas thumbnail using the same procedural sprite as the lab. */
+/** Equipment thumbnail: realistic raster sprite when available, canvas fallback otherwise. */
 export function EquipmentThumb({ draw, className }: { draw: string; className?: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const src = spriteUrl(draw);
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || src) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const size = 76;
     canvas.width = size * dpr;
@@ -102,7 +104,19 @@ export function EquipmentThumb({ draw, className }: { draw: string; className?: 
     ctx.fill();
     drawEquipment(ctx, draw, 0);
     ctx.restore();
-  }, [draw]);
+  }, [draw, src]);
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        className={cn("size-[76px] shrink-0 object-contain drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)]", className)}
+        aria-hidden
+      />
+    );
+  }
   return <canvas ref={ref} className={cn("size-[76px] shrink-0", className)} aria-hidden />;
 }
 

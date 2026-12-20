@@ -58,6 +58,46 @@ function ellipse(c: C, x: number, y: number, rx: number, ry: number, fill: strin
 
 type PrismColors = { top: string; right: string; left: string; stroke?: string };
 
+/** Blend a hex colour toward white (t > 0) or black (t < 0). Other strings pass through. */
+function shade(color: string, t: number): string {
+  const c = color.trim();
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return color;
+  const full = c.length === 4 ? `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}` : c;
+  const num = parseInt(full.slice(1), 16);
+  const ch = [(num >> 16) & 255, (num >> 8) & 255, num & 255].map((v) =>
+    Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t)),
+  );
+  return `rgb(${ch[0]},${ch[1]},${ch[2]})`;
+}
+
+function gradPoly(
+  c: C,
+  pts: [number, number][],
+  from: string,
+  to: string,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  stroke?: string,
+  lineWidth = 0.8,
+) {
+  const g = c.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, from);
+  g.addColorStop(1, to);
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath();
+  c.fillStyle = g;
+  c.fill();
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = lineWidth;
+    c.stroke();
+  }
+}
+
 function prism(c: C, cx: number, baseY: number, sx: number, sy: number, h: number, colors: PrismColors) {
   const p = (a: number, b: number, z: number): [number, number] => [
     cx + a * U.x + b * V.x,
@@ -66,10 +106,21 @@ function prism(c: C, cx: number, baseY: number, sx: number, sy: number, h: numbe
   const a0 = -sx / 2, a1 = sx / 2, b0 = -sy / 2, b1 = sy / 2;
   const A0 = p(a0, b0, 0), B0 = p(a1, b0, 0), C0 = p(a1, b1, 0), D0 = p(a0, b1, 0);
   const Ah = p(a0, b0, h), Bh = p(a1, b0, h), Ch = p(a1, b1, h), Dh = p(a0, b1, h);
-  const stroke = colors.stroke ?? "rgba(15,23,42,0.16)";
-  poly(c, [B0, C0, Ch, Bh], colors.right, stroke, 0.8);
-  poly(c, [D0, C0, Ch, Dh], colors.left, stroke, 0.8);
-  poly(c, [Ah, Bh, Ch, Dh], colors.top, stroke, 0.8);
+  const stroke = colors.stroke ?? "rgba(15,23,42,0.18)";
+  // Right face (mid shade) with top-light to bottom-shade gradient.
+  gradPoly(c, [B0, C0, Ch, Bh], shade(colors.right, 0.10), shade(colors.right, -0.16), Bh[0], Bh[1], B0[0], B0[1], stroke);
+  // Left face (dark shade) catches a soft bounce light at the bottom.
+  gradPoly(c, [D0, C0, Ch, Dh], shade(colors.left, 0.06), shade(colors.left, -0.22), Dh[0], Dh[1], D0[0], D0[1], stroke);
+  // Top face (lightest) with a specular sweep.
+  const topMid = p(0, 0, h);
+  gradPoly(c, [Ah, Bh, Ch, Dh], shade(colors.top, 0.22), shade(colors.top, -0.04), topMid[0] - sx * 14, topMid[1] - sy * 12, topMid[0] + sx * 12, topMid[1] + sy * 10, stroke);
+  // Soft rim highlight along the front vertical edge.
+  c.strokeStyle = "rgba(255,255,255,0.28)";
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.moveTo(Ch[0], Ch[1]);
+  c.lineTo(C0[0], C0[1]);
+  c.stroke();
 }
 
 function tube(c: C, x: number, yBottom: number, height: number, width: number, liquid: string, fillLevel = 0.62) {
@@ -545,6 +596,7 @@ export function drawEquipment(c: C, type: string, time: number) {
       break;
     }
     case "potted_plant": {
+      // Pot with rim and soil
       c.beginPath();
       c.moveTo(-15, -18);
       c.lineTo(15, -18);
@@ -556,18 +608,54 @@ export function drawEquipment(c: C, type: string, time: number) {
       c.strokeStyle = "#9a552b";
       c.lineWidth = 1;
       c.stroke();
-      rr(c, -17, -22, 34, 6, 2, "#d98a52", "#9a552b", 0.9);
-      const leaves = [
-        [-18, -42, -0.8, "#0f766e"], [-8, -52, -0.35, "#10b981"], [4, -56, 0.1, "#059669"],
-        [15, -46, 0.55, "#34d399"], [9, -36, 0.95, "#0d9488"], [-10, -34, -1.05, "#14b8a6"],
+      c.beginPath();
+      c.moveTo(-9, -17);
+      c.lineTo(-7, 0);
+      c.lineTo(-2, 0);
+      c.lineTo(-3, -17);
+      c.closePath();
+      c.fillStyle = "rgba(255,255,255,0.16)";
+      c.fill();
+      rr(c, -17, -23, 34, 6, 2, "#d98a52", "#9a552b", 0.9);
+      ellipse(c, 0, -22, 14, 3.4, "#4a3423");
+      // Stems fanning from the soil
+      const stems: [number, number, number, string, number][] = [
+        [-13, -44, -0.55, "#0f766e", 13],
+        [-7, -56, -0.28, "#10b981", 17],
+        [1, -62, 0.02, "#059669", 19],
+        [9, -54, 0.34, "#34d399", 16],
+        [14, -42, 0.62, "#0d9488", 13],
+        [-2, -40, -0.08, "#14b8a6", 12],
       ];
-      for (const [x, y, rot, col] of leaves as [number, number, number, string][]) {
+      for (const [tx, ty, rot, col, len] of stems) {
+        const sway = Math.sin(time * 1.1 + rot * 4) * 1.2;
+        c.strokeStyle = "#15803d";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(0, -22);
+        c.quadraticCurveTo(tx * 0.35 + sway * 0.4, (ty - 22) * 0.55, tx, ty);
+        c.stroke();
         c.save();
-        c.translate(x * 0.5, -22);
-        c.rotate(rot);
-        ellipse(c, 0, -16, 6, 16, col, "rgba(6,78,59,0.3)", 0.8);
+        c.translate(tx, ty);
+        c.rotate(rot + sway * 0.02);
+        // teardrop leaf
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.bezierCurveTo(-len * 0.5, -len * 0.22, -len * 0.34, -len * 0.78, 0, -len);
+        c.bezierCurveTo(len * 0.34, -len * 0.78, len * 0.5, -len * 0.22, 0, 0);
+        c.closePath();
+        c.fillStyle = col;
+        c.fill();
+        c.strokeStyle = "rgba(6,78,59,0.35)";
+        c.lineWidth = 0.7;
+        c.stroke();
+        c.strokeStyle = "rgba(255,255,255,0.35)";
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(0, -2);
+        c.lineTo(0, -len * 0.82);
+        c.stroke();
         c.restore();
-        void y;
       }
       break;
     }

@@ -49,7 +49,7 @@ export function Diagram({ kind, className }: { kind: DiagramKey; className?: str
   const Component = REGISTRY[kind];
   if (!Component) return null;
   return (
-    <div className={className ?? "overflow-hidden rounded-2xl border border-slate-100 bg-white"}>
+    <div className={className ?? "overflow-hidden rounded-2xl border border-white/10 bg-[#f8fafc] p-1"}>
       <Component />
     </div>
   );

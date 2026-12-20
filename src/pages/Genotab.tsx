@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -8,6 +8,7 @@ import {
   BookOpen,
   Check,
   ChevronLeft,
+  Dna,
   Flame,
   GraduationCap,
   Loader2,
@@ -41,24 +42,62 @@ const LEVEL_LABELS: Record<string, string> = {
 const CHAPTER_ICONS = ["🔬", "🧫", "🧬", "🌀"];
 const CHAPTER_TINTS = ["emerald", "sky", "violet", "teal"] as const;
 
-/** Per-subject look: emoji, gradient, soft chip, and banner gradient. */
-const SUBJECT_STYLE: Record<string, { emoji: string; grad: string; chip: string; banner: string; glow: string }> = {
-  cell: { emoji: "🧫", grad: "from-emerald-400 to-emerald-600", chip: "bg-emerald-50 text-emerald-700", banner: "from-[#16B364] via-[#119C55] to-[#0B7A43]", glow: "shadow-emerald-500/30" },
-  dna: { emoji: "🧬", grad: "from-sky-400 to-blue-600", chip: "bg-sky-50 text-sky-700", banner: "from-[#38BDF8] via-[#0E8FDB] to-[#0B5FA8]", glow: "shadow-sky-500/30" },
-  chromosome: { emoji: "🧬", grad: "from-violet-400 to-purple-600", chip: "bg-violet-50 text-violet-700", banner: "from-[#A78BFA] via-[#7C3AED] to-[#5B21B6]", glow: "shadow-violet-500/30" },
-  molecule: { emoji: "⚗️", grad: "from-amber-400 to-orange-500", chip: "bg-amber-50 text-amber-700", banner: "from-[#FBBF24] via-[#F59E0B] to-[#B45309]", glow: "shadow-amber-500/30" },
-  microbe: { emoji: "🦠", grad: "from-teal-400 to-teal-600", chip: "bg-teal-50 text-teal-700", banner: "from-[#2DD4BF] via-[#0D9488] to-[#115E59]", glow: "shadow-teal-500/30" },
-  shield: { emoji: "🛡️", grad: "from-rose-400 to-rose-600", chip: "bg-rose-50 text-rose-700", banner: "from-[#FB7185] via-[#E11D48] to-[#9F1239]", glow: "shadow-rose-500/30" },
-  virus: { emoji: "🦠", grad: "from-fuchsia-400 to-pink-600", chip: "bg-fuchsia-50 text-fuchsia-700", banner: "from-[#E879F9] via-[#C026D3] to-[#86198F]", glow: "shadow-fuchsia-500/30" },
-  flask: { emoji: "🧪", grad: "from-lime-400 to-green-600", chip: "bg-lime-50 text-lime-700", banner: "from-[#A3E635] via-[#65A30D] to-[#3F6212]", glow: "shadow-lime-500/30" },
-  laptop: { emoji: "💻", grad: "from-indigo-400 to-indigo-600", chip: "bg-indigo-50 text-indigo-700", banner: "from-[#818CF8] via-[#4F46E5] to-[#312E81]", glow: "shadow-indigo-500/30" },
+/** Per-subject look: emoji, gradient tile, and course banner gradient. */
+const SUBJECT_STYLE: Record<string, { emoji: string; grad: string; banner: string; glow: string }> = {
+  cell: { emoji: "🧫", grad: "from-emerald-400 to-emerald-600", banner: "from-[#16B364] via-[#119C55] to-[#0B7A43]", glow: "shadow-emerald-500/30" },
+  dna: { emoji: "🧬", grad: "from-sky-400 to-blue-600", banner: "from-[#38BDF8] via-[#0E8FDB] to-[#0B5FA8]", glow: "shadow-sky-500/30" },
+  chromosome: { emoji: "🧬", grad: "from-violet-400 to-purple-600", banner: "from-[#A78BFA] via-[#7C3AED] to-[#5B21B6]", glow: "shadow-violet-500/30" },
+  molecule: { emoji: "⚗️", grad: "from-amber-400 to-orange-500", banner: "from-[#FBBF24] via-[#F59E0B] to-[#B45309]", glow: "shadow-amber-500/30" },
+  microbe: { emoji: "🦠", grad: "from-teal-400 to-teal-600", banner: "from-[#2DD4BF] via-[#0D9488] to-[#115E59]", glow: "shadow-teal-500/30" },
+  shield: { emoji: "🛡️", grad: "from-rose-400 to-rose-600", banner: "from-[#FB7185] via-[#E11D48] to-[#9F1239]", glow: "shadow-rose-500/30" },
+  virus: { emoji: "🦠", grad: "from-fuchsia-400 to-pink-600", banner: "from-[#E879F9] via-[#C026D3] to-[#86198F]", glow: "shadow-fuchsia-500/30" },
+  flask: { emoji: "🧪", grad: "from-lime-400 to-green-600", banner: "from-[#A3E635] via-[#65A30D] to-[#3F6212]", glow: "shadow-lime-500/30" },
+  laptop: { emoji: "💻", grad: "from-indigo-400 to-indigo-600", banner: "from-[#818CF8] via-[#4F46E5] to-[#312E81]", glow: "shadow-indigo-500/30" },
 };
 const styleOf = (icon: string) => SUBJECT_STYLE[icon] ?? SUBJECT_STYLE.dna;
 
-/** Zigzag offsets (px) that give the path its Duolingo-like S curve. */
+/** Zigzag offsets (px) that give the path its S curve. Scaled down on phones in CSS. */
 const OFFSETS = [0, 46, 66, 40, -6, -46, -66, -40, 6, 44];
 
-export default function GenotabPage() {
+function GlowBackdrop() {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-[#071612] via-[#06110f] to-[#040c0a]" />
+      <div className="absolute -top-40 right-1/4 size-[540px] rounded-full bg-emerald-500/20 blur-[150px]" />
+      <div className="absolute -bottom-44 -left-24 size-[480px] rounded-full bg-amber-500/[0.13] blur-[150px]" />
+      <div className="absolute left-1/2 top-1/3 size-[420px] -translate-x-1/2 rounded-full bg-teal-400/10 blur-[150px]" />
+      <div
+        className="absolute inset-0 opacity-[0.055]"
+        style={{
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.85) 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+        }}
+      />
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-white/25 to-transparent" />
+    </div>
+  );
+}
+
+function LoadingShell({ embedded, label }: { embedded?: boolean; label: string }) {
+  return (
+    <div
+      className={cn(
+        "gt-app dark relative isolate flex flex-col items-center justify-center gap-3 overflow-hidden bg-[#06110f] px-4 text-center text-white",
+        embedded ? "h-full min-h-[320px] rounded-3xl border border-white/10" : "min-h-dvh",
+      )}
+    >
+      <GlowBackdrop />
+      <span className="relative z-10 flex size-16 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-300 via-teal-500 to-emerald-700 text-[#04201a] shadow-[0_18px_45px_-12px_rgba(45,212,191,0.65)]">
+        <Dna className="size-8 animate-pulse" />
+        <span className="absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/30" />
+      </span>
+      <p className="relative z-10 text-sm font-black">{label}</p>
+      <p className="relative z-10 text-xs text-white/45">در حال آماده‌سازی ژن‌آموز…</p>
+    </div>
+  );
+}
+
+export default function GenotabPage({ embedded = false, onExit }: { embedded?: boolean; onExit?: () => void } = {}) {
   const [route, setRoute] = useState<Route>({ kind: "screen", screen: "home" });
   const [courseSlug, setCourseSlug] = useState<string>(() => {
     try {
@@ -69,6 +108,12 @@ export default function GenotabPage() {
   });
   const home = useQuery(api.genotabLearning.home);
   const path = useQuery(api.genotabLearning.coursePath, { courseSlug });
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  // Every screen starts at its top (the content area keeps its own scroll).
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [route]);
 
   const go = (screen: GenotabScreen) => setRoute({ kind: "screen", screen });
   const openLesson = (id: string) => setRoute({ kind: "lesson", id });
@@ -89,15 +134,7 @@ export default function GenotabPage() {
   }
 
   if (home === undefined) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F2F7F3]">
-        <div className="text-center">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-gradient-to-b from-[#18B865] to-[#0E8F52] text-3xl shadow-lg shadow-emerald-600/25">🧬</span>
-          <Loader2 className="mx-auto mt-4 size-6 animate-spin text-emerald-600" />
-          <p className="mt-2 text-[11px] font-bold text-slate-500">در حال بارگذاری ژن‌آموز…</p>
-        </div>
-      </div>
-    );
+    return <LoadingShell embedded={embedded} label="ژن‌آموز" />;
   }
 
   const stats = home.stats;
@@ -110,6 +147,7 @@ export default function GenotabPage() {
   const goalPercent = Math.min(100, Math.round((stats.todayXp / Math.max(1, stats.dailyGoal)) * 100));
   const totalDone = courses.reduce((sum, c) => sum + c.done, 0);
   const totalLessons = courses.reduce((sum, c) => sum + c.total, 0);
+  const displayName = (home.userName ?? "").trim();
 
   const resume = () => {
     if (nextLessonId) openLesson(nextLessonId);
@@ -117,97 +155,177 @@ export default function GenotabPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F7F3] text-slate-800" dir="rtl">
-      <div className="mx-auto w-full max-w-xl pb-28">
-        {/* ── App bar ───────────────────────────────────────────────────── */}
-        <header className="sticky top-0 z-30 border-b border-emerald-900/5 bg-[#F2F7F3]/90 backdrop-blur-xl">
-          <div className="flex items-center gap-2 px-4 py-2.5">
-            {screen === "home" ? (
-              <Link
-                to="/dashboard?tab=academyPath"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-900/5"
-                title="بازگشت به مسیر آکادمی"
-              >
-                <ArrowRight className="size-4" />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => go("home")}
-                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-900/5"
-              >
-                <ArrowRight className="size-4" />
-              </button>
-            )}
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-emerald-900/5">
-              <span className={cn("flex size-6 items-center justify-center rounded-full bg-gradient-to-b text-[12px]", currentStyle.grad)}>{currentStyle.emoji}</span>
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-extrabold text-slate-800">ژن‌آموز</p>
-                <p className="truncate text-[8px] font-semibold text-slate-400">{currentCourse.titleFa} · {currentCourse.titleEn}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1.5 text-[9.5px] font-extrabold text-slate-700 shadow-sm ring-1 ring-emerald-900/5">
-                <Zap className="size-3.5 fill-amber-400 text-amber-400" />
-                {faNum(stats.totalXp)}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1.5 text-[9.5px] font-extrabold text-slate-700 shadow-sm ring-1 ring-emerald-900/5">
-                <Flame className="size-3.5 fill-orange-400 text-orange-400" />
-                {faNum(stats.streak)}
-              </span>
-            </div>
-          </div>
-        </header>
+    <div
+      className={cn(
+        "gt-app dark relative isolate flex flex-col overflow-hidden bg-[#06110f] text-white",
+        embedded ? "h-full min-h-0" : "h-dvh",
+      )}
+      dir="rtl"
+    >
+      <GlowBackdrop />
 
-        <main className="px-4 pt-3">
+      {/* ── Top bar ─────────────────────────────────────────────────────── */}
+      <header className="relative z-30 flex shrink-0 items-center gap-2 border-b border-white/[0.07] bg-[#061310]/80 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+        {screen !== "home" ? (
+          <button
+            type="button"
+            onClick={() => go("home")}
+            className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+            aria-label="بازگشت به خانهٔ ژن‌آموز"
+          >
+            <ArrowRight className="size-4" />
+          </button>
+        ) : embedded ? (
+          onExit ? (
+            <button
+              type="button"
+              onClick={onExit}
+              className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="بازگشت"
+            >
+              <ArrowRight className="size-4" />
+            </button>
+          ) : (
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-300 via-teal-500 to-emerald-700 text-[#03211b] shadow-[0_8px_22px_-6px_rgba(45,212,191,0.7)]">
+              <Dna className="size-4" />
+              <span className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/30" />
+            </span>
+          )
+        ) : (
+          <Link
+            to="/dashboard?tab=academyPath"
+            className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white/70 transition-colors hover:bg-white/10 hover:text-amber-200"
+            title="بازگشت به مسیر آکادمی"
+            aria-label="بازگشت به مسیر آکادمی"
+          >
+            <ArrowRight className="size-4" />
+          </Link>
+        )}
+
+        <span className="relative hidden size-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-300 via-teal-500 to-emerald-700 text-[#03211b] shadow-[0_8px_22px_-6px_rgba(45,212,191,0.7)] sm:flex">
+          <Dna className="size-4" />
+          <span className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/30" />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-black leading-4">ژن‌آموز</p>
+          <p className="truncate text-[10px] leading-4 text-white/45">
+            {currentStyle.emoji} {currentCourse.titleFa} · {currentCourse.titleEn}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-black text-amber-200">
+            <Zap className="size-3.5 fill-amber-300 text-amber-300" />
+            {faNum(stats.totalXp)}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-300/20 bg-orange-400/10 px-2.5 py-1.5 text-[11px] font-black text-orange-200">
+            <Flame className="size-3.5 fill-orange-400 text-orange-400" />
+            {faNum(stats.streak)}
+          </span>
+        </div>
+      </header>
+
+      {/* ── Content ─────────────────────────────────────────────────────── */}
+      <main ref={mainRef} className="gt-scroll relative z-10 flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="mx-auto w-full max-w-5xl px-4 pb-36 pt-4 sm:px-6">
           {screen === "home" ? (
-            <div className="space-y-4">
-              {/* Hero / resume */}
-              <section className={cn("relative overflow-hidden rounded-[28px] bg-gradient-to-l p-4 text-white", currentStyle.banner)}>
-                <div className="pointer-events-none absolute -left-8 -top-10 size-36 rounded-full bg-white/10 blur-2xl" />
-                <div className="pointer-events-none absolute -bottom-12 left-16 size-32 rounded-full bg-white/10 blur-2xl" />
-                <Confetti />
-                <span className="genotab-float pointer-events-none absolute left-4 top-4 text-4xl opacity-90">{currentStyle.emoji}</span>
-                <div className="relative">
-                  <p className="text-[9.5px] font-bold text-white/75">
-                    {nextLessonId ? `${currentCourse.titleFa} · قدم بعدی تو` : currentCourse.titleFa}
-                  </p>
-                  <h1 className="mt-0.5 pl-16 text-[16px] font-black leading-7">{heroTitle}</h1>
-                  <p className="mt-0.5 text-[10px] font-semibold text-white/80">
-                    {faNum(currentCourse.done)} از {faNum(currentCourse.total)} درس این موضوع · {faNum(totalDone)} از {faNum(totalLessons)} درس کل ژن‌آموز
-                  </p>
+            <div className="space-y-5">
+              {/* Greeting */}
+              <div className="flex items-end justify-between gap-3 px-0.5">
+                <div>
+                  <p className="text-[10px] font-bold tracking-wide text-amber-300/80">مسیر یادگیری تعاملی زیست‌شناسی</p>
+                  <h1 className="mt-0.5 text-[18px] font-black leading-8 sm:text-[21px]">
+                    {displayName ? `سلام ${displayName} 👋` : "به ژن‌آموز خوش آمدی 👋"}
+                  </h1>
+                  <p className="mt-0.5 text-[11px] text-white/50">هر روز یک قدم کوچک؛ زیست‌شناسی را بازی‌وار یاد بگیر.</p>
+                </div>
+              </div>
 
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={resume}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0B1512] px-4 py-2 text-[11.5px] font-extrabold text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.02] active:scale-95"
-                    >
-                      <Play className="size-3.5 fill-white" />
-                      {currentCourse.done === 0 ? "شروع یادگیری" : "ادامه"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => go("path")}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/20 px-2.5 py-1.5 text-[9.5px] font-extrabold text-white/95 backdrop-blur-sm hover:bg-white/30"
-                    >
-                      <Trophy className="size-3" /> {faNum(currentCourse.percent)}٪ مسیر
-                    </button>
+              {/* Hero / resume */}
+              <section
+                className="relative overflow-hidden rounded-[30px] border border-white/10 p-4 shadow-[0_30px_60px_-32px_rgba(0,0,0,0.95)] sm:p-5"
+                style={{ background: "linear-gradient(135deg, rgba(18,183,106,0.30) 0%, rgba(8,30,25,0.92) 48%, rgba(251,191,36,0.16) 100%)" }}
+              >
+                <span className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-l from-transparent via-white/40 to-transparent" />
+                <Confetti className="opacity-50" />
+                <span className="genotab-float pointer-events-none absolute -left-2 bottom-2 text-7xl opacity-[0.13] sm:text-8xl">{currentStyle.emoji}</span>
+                <div className="relative grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-2.5 py-1 text-[10px] font-extrabold text-white/90 backdrop-blur">
+                        <span className="text-[12px]">{currentStyle.emoji}</span>
+                        {currentCourse.titleFa}
+                      </span>
+                      <span className="rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-1 text-[10px] font-extrabold text-amber-200">
+                        {nextLessonId ? "قدم بعدی تو" : "دوره کامل شد"}
+                      </span>
+                    </div>
+                    <h2 className="mt-2.5 text-[18px] font-black leading-8 text-white sm:text-[22px]">{heroTitle}</h2>
+                    <p className="mt-1 text-[11px] font-semibold text-white/60">
+                      {faNum(currentCourse.done)} از {faNum(currentCourse.total)} درس این موضوع · {faNum(totalDone)} از {faNum(totalLessons)} درس کل ژن‌آموز
+                    </p>
+
+                    <div className="mt-3">
+                      <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold text-white/70">
+                        <span>پیشرفت دوره</span>
+                        <span className="text-amber-200">{faNum(currentCourse.percent)}٪</span>
+                      </div>
+                      <Progress value={currentCourse.percent} tone="white" className="h-2" />
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={resume}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-200/50 bg-gradient-to-l from-amber-300 via-amber-400 to-orange-400 px-5 py-2.5 text-[12px] font-black text-[#241503] shadow-[0_16px_36px_-12px_rgba(251,191,36,0.8)] transition-transform hover:-translate-y-0.5 active:scale-95"
+                      >
+                        <Play className="size-4 fill-[#241503]" />
+                        {currentCourse.done === 0 ? "شروع یادگیری" : "ادامه"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => go("path")}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-[11px] font-extrabold text-white/90 backdrop-blur transition-colors hover:border-emerald-300/40 hover:bg-emerald-400/10"
+                      >
+                        <Trophy className="size-3.5 text-emerald-300" />
+                        مسیر کامل
+                      </button>
+                    </div>
                   </div>
 
-                  <Progress value={currentCourse.percent} tone="white" className="mt-3 h-1.5" />
+                  <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+                    {[
+                      { label: "امتیاز کل", value: `${faNum(stats.totalXp)} XP`, icon: Zap, tone: "text-amber-300" },
+                      { label: "روزهای پیوسته", value: `${faNum(stats.streak)} روز`, icon: Flame, tone: "text-orange-300" },
+                      { label: "هدف امروز", value: `${faNum(goalPercent)}٪`, icon: Target, tone: "text-emerald-300" },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="flex flex-col items-start gap-2 rounded-2xl border border-white/10 bg-[#05130f]/60 px-3 py-3 backdrop-blur lg:flex-row lg:items-center"
+                      >
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06]">
+                          <item.icon className={cn("size-4", item.tone)} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-black leading-5 text-white">{item.value}</p>
+                          <p className="truncate text-[9.5px] text-white/45">{item.label}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </section>
 
               {/* Subject hub */}
               <section>
-                <div className="mb-2 flex items-end justify-between px-0.5">
+                <div className="mb-2.5 flex items-end justify-between px-0.5">
                   <div>
-                    <h2 className="text-[13px] font-extrabold text-slate-900">موضوع‌های ژن‌آموز</h2>
-                    <p className="text-[9.5px] font-semibold text-slate-400">۹ موضوع · هر موضوع ۲۰ درس با تصویر، تمرین و آزمون</p>
+                    <h2 className="text-[14px] font-black text-white">موضوع‌های ژن‌آموز</h2>
+                    <p className="mt-0.5 text-[10px] font-semibold text-white/45">۹ موضوع · هر موضوع ۲۰ درس با تصویر، تمرین و آزمون</p>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {courses.map((course, index) => {
                     const style = styleOf(course.icon);
                     const active = course.slug === currentCourse.slug;
@@ -220,26 +338,32 @@ export default function GenotabPage() {
                           go("path");
                         }}
                         className={cn(
-                          "genotab-pop group relative flex cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 bg-white p-3 text-right shadow-[0_14px_28px_-24px_rgba(6,60,40,0.7)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_30px_-22px_rgba(6,60,40,0.6)]",
-                          active ? "border-emerald-400 ring-2 ring-emerald-200" : "border-white",
-                          index === 0 && "col-span-2",
+                          "genotab-pop group relative flex cursor-pointer flex-col overflow-hidden rounded-[24px] border p-3.5 text-right transition-all hover:-translate-y-0.5",
+                          active
+                            ? "border-amber-300/35 bg-white/[0.075] shadow-[0_18px_40px_-26px_rgba(251,191,36,0.55)]"
+                            : "border-white/[0.08] bg-white/[0.04] hover:border-white/20 hover:bg-white/[0.06]",
                         )}
                         style={{ animationDelay: `${index * 40}ms` }}
                       >
-                        <div className={cn("pointer-events-none absolute -left-6 -top-8 size-24 rounded-full bg-gradient-to-b opacity-15 blur-xl", style.grad)} />
-                        <div className={cn("relative flex items-center gap-2", index === 0 && "flex-row")}>
-                          <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b text-[22px] text-white shadow-lg", style.grad, style.glow)}>
+                        <div className={cn("pointer-events-none absolute -left-8 -top-10 size-28 rounded-full bg-gradient-to-b opacity-20 blur-2xl", style.grad)} />
+                        <div className="relative flex items-start gap-2.5">
+                          <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-[22px] text-white shadow-lg", style.grad, style.glow)}>
                             {style.emoji}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[12px] font-extrabold text-slate-900">{course.titleFa}</p>
-                            <p className="truncate text-[8.5px] font-semibold uppercase tracking-wide text-slate-400">{course.titleEn}</p>
+                            <p className="truncate text-[12.5px] font-extrabold text-white">{course.titleFa}</p>
+                            <p className="truncate text-[8.5px] font-semibold uppercase tracking-wide text-white/40">{course.titleEn}</p>
                           </div>
+                          {active ? (
+                            <span className="shrink-0 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 text-[8.5px] font-extrabold text-amber-200">
+                              در حال یادگیری
+                            </span>
+                          ) : null}
                         </div>
-                        <p className="relative mt-2 line-clamp-2 text-[9px] font-semibold leading-4 text-slate-500">{course.description}</p>
-                        <div className="relative mt-2 flex items-center gap-2">
+                        <p className="relative mt-2 line-clamp-2 min-h-8 text-[10px] font-semibold leading-4 text-white/50">{course.description}</p>
+                        <div className="relative mt-2.5 flex items-center gap-2">
                           <Progress value={course.percent} className="h-1.5 flex-1" />
-                          <span className={cn("rounded-full px-1.5 py-0.5 text-[8.5px] font-extrabold", style.chip)}>
+                          <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[9px] font-extrabold text-white/70">
                             {faNum(course.done)}/{faNum(course.total)}
                           </span>
                         </div>
@@ -250,31 +374,38 @@ export default function GenotabPage() {
               </section>
 
               {/* Daily goal */}
-              <section className="flex items-center gap-2.5 rounded-[22px] border border-white bg-white/80 p-3 shadow-[0_10px_24px_-22px_rgba(6,60,40,0.6)]">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50">
-                  <Target className="size-4 text-amber-500" />
+              <section className="flex items-center gap-3 rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-3.5 backdrop-blur">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
+                  <Target className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-extrabold text-slate-800">چالش امروز</p>
-                  <p className="text-[9.5px] font-semibold text-slate-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12px] font-extrabold text-white">چالش امروز</p>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[9.5px] font-extrabold",
+                        goalPercent >= 100 ? "bg-emerald-400/15 text-emerald-300" : "bg-white/[0.06] text-white/55",
+                      )}
+                    >
+                      {goalPercent >= 100 ? "کامل ✓" : `${faNum(goalPercent)}٪`}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] font-semibold text-white/45">
                     {faNum(stats.todayXp)} از {faNum(stats.dailyGoal)} XP — با یک درس کامل می‌شود
                   </p>
-                  <Progress value={goalPercent} tone={goalPercent >= 100 ? "green" : "amber"} className="mt-1.5 h-1.5" />
+                  <Progress value={goalPercent} tone={goalPercent >= 100 ? "green" : "amber"} className="mt-2 h-1.5" />
                 </div>
-                <span className={cn("rounded-full px-2 py-1 text-[9px] font-extrabold", goalPercent >= 100 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")}>
-                  {goalPercent >= 100 ? "کامل ✓" : `${faNum(goalPercent)}٪`}
-                </span>
               </section>
 
               {/* Selected course chapters */}
               <section>
-                <div className="mb-1.5 flex items-end justify-between px-0.5">
-                  <h2 className="text-[13px] font-extrabold text-slate-900">فصل‌های {currentCourse.titleFa}</h2>
-                  <button type="button" onClick={() => go("path")} className="flex cursor-pointer items-center gap-0.5 text-[9.5px] font-extrabold text-emerald-700">
+                <div className="mb-2 flex items-end justify-between px-0.5">
+                  <h2 className="text-[14px] font-black text-white">فصل‌های {currentCourse.titleFa}</h2>
+                  <button type="button" onClick={() => go("path")} className="flex cursor-pointer items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-extrabold text-amber-200 transition-colors hover:bg-white/[0.08]">
                     مسیر کامل <ChevronLeft className="size-3" />
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {currentCourse.chapters.map((chapter, index) => (
                     <TopicTile
                       key={chapter.id}
@@ -320,27 +451,27 @@ export default function GenotabPage() {
                 </div>
               </section>
 
-              <ProgressChart
-                weekly={home.weekly}
-                dailyGoal={stats.dailyGoal}
-                percentile={home.percentile}
-                weeklyTotal={home.weeklyTotal}
-              />
-
-              <LeaderboardPreview onOpen={() => go("leaderboard")} />
+              <div className="grid gap-3 lg:grid-cols-2">
+                <ProgressChart
+                  weekly={home.weekly}
+                  dailyGoal={stats.dailyGoal}
+                  percentile={home.percentile}
+                  weeklyTotal={home.weeklyTotal}
+                />
+                <LeaderboardPreview onOpen={() => go("leaderboard")} />
+              </div>
               <BadgeStrip achievements={home.achievements} onOpen={() => go("badges")} />
 
-              <p className="px-1 pb-2 text-[9px] leading-5 text-slate-400">
-                محتوا بر پایهٔ OpenStax، Alberts Molecular Biology of the Cell، Janeway Immunobiology و منابع باز علمی نوشته شده و ترجمهٔ مستقیم کتاب نیست. هر درس
-                بخش «منابع» دارد و نمودارها اختصاصی ژن‌آموزند.
+              <p className="px-1 pb-2 text-[9px] leading-5 text-white/30">
+                محتوا بر پایهٔ OpenStax، Alberts Molecular Biology of the Cell، Janeway Immunobiology و منابع باز علمی نوشته شده و ترجمهٔ مستقیم کتاب نیست. هر درس بخش «منابع» دارد و نمودارها اختصاصی ژن‌آموزند.
               </p>
             </div>
           ) : null}
 
           {screen === "path" ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {/* Course switcher chips */}
-              <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
                 {courses.map((course) => {
                   const style = styleOf(course.icon);
                   const active = course.slug === currentCourse.slug;
@@ -350,11 +481,13 @@ export default function GenotabPage() {
                       type="button"
                       onClick={() => selectCourse(course.slug)}
                       className={cn(
-                        "flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-[9.5px] font-extrabold transition-all",
-                        active ? cn("bg-gradient-to-b text-white shadow-md", style.grad) : "bg-white text-slate-500 shadow-sm hover:text-slate-700",
+                        "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-extrabold transition-all",
+                        active
+                          ? cn("border border-white/20 bg-gradient-to-l text-white shadow-lg", style.banner)
+                          : "border border-white/[0.08] bg-white/[0.04] text-white/55 hover:border-white/20 hover:text-white/85",
                       )}
                     >
-                      <span className="text-[12px]">{style.emoji}</span>
+                      <span className="text-[13px]">{style.emoji}</span>
                       {course.titleFa}
                     </button>
                   );
@@ -362,30 +495,35 @@ export default function GenotabPage() {
               </div>
 
               {/* Course banner */}
-              <section className={cn("genotab-banner relative overflow-hidden rounded-[28px] bg-gradient-to-l p-4 text-white shadow-[0_20px_40px_-26px_rgba(11,122,67,0.9)]", currentStyle.banner)}>
-                <span className="genotab-float pointer-events-none absolute -left-2 top-2 text-6xl opacity-20">{currentStyle.emoji}</span>
+              <section className={cn("genotab-banner relative overflow-hidden rounded-[28px] bg-gradient-to-l p-4 text-white shadow-[0_26px_50px_-28px_rgba(0,0,0,0.95)] sm:p-5", currentStyle.banner)}>
+                <span className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-l from-transparent via-white/40 to-transparent" />
+                <span className="genotab-float pointer-events-none absolute -left-2 top-1 text-7xl opacity-20">{currentStyle.emoji}</span>
                 <div className="relative">
-                  <p className="text-[9px] font-bold text-white/75">{currentCourse.titleEn}</p>
-                  <h1 className="mt-0.5 text-[17px] font-black">{currentCourse.titleFa}</h1>
-                  <p className="mt-1 max-w-[85%] text-[9.5px] font-semibold leading-5 text-white/85">{currentCourse.description}</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <div className="flex-1">
-                      <div className="mb-1 flex items-center justify-between text-[8.5px] font-bold text-white/80">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-white/70">{currentCourse.titleEn}</p>
+                  <h1 className="mt-0.5 text-[19px] font-black sm:text-[23px]">{currentCourse.titleFa}</h1>
+                  <p className="mt-1 max-w-[90%] text-[10.5px] font-semibold leading-5 text-white/85 sm:text-[12px] sm:leading-6">{currentCourse.description}</p>
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                    <div className="min-w-[180px] flex-1">
+                      <div className="mb-1 flex items-center justify-between text-[9px] font-bold text-white/80">
                         <span>{faNum(currentCourse.done)} از {faNum(currentCourse.total)} درس</span>
                         <span>{faNum(currentCourse.percent)}٪</span>
                       </div>
                       <Progress value={currentCourse.percent} tone="white" className="h-2" />
                     </div>
-                    <span className="rounded-full bg-white/20 px-2 py-1 text-[9px] font-extrabold">{LEVEL_LABELS[currentCourse.level] ?? currentCourse.level}</span>
-                    <span className="rounded-full bg-white/20 px-2 py-1 text-[9px] font-extrabold">{faNum(currentCourse.hours)} ساعت</span>
+                    <span className="rounded-full border border-white/20 bg-black/15 px-2.5 py-1 text-[9.5px] font-extrabold backdrop-blur">
+                      {LEVEL_LABELS[currentCourse.level] ?? currentCourse.level}
+                    </span>
+                    <span className="rounded-full border border-white/20 bg-black/15 px-2.5 py-1 text-[9.5px] font-extrabold backdrop-blur">
+                      {faNum(currentCourse.hours)} ساعت
+                    </span>
                   </div>
                 </div>
               </section>
 
               {path === undefined ? (
-                <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-emerald-600" /></div>
+                <div className="flex justify-center py-12"><Loader2 className="size-6 animate-spin text-emerald-300" /></div>
               ) : path === null ? (
-                <p className="py-6 text-center text-[11px] text-slate-400">مسیر دوره در دسترس نیست.</p>
+                <p className="py-8 text-center text-[12px] text-white/45">مسیر دوره در دسترس نیست.</p>
               ) : (
                 <div className="space-y-5">
                   {path.chapters.map((chapter, chapterIndex) => {
@@ -394,37 +532,40 @@ export default function GenotabPage() {
                     return (
                       <section key={chapter.id} className="relative">
                         {/* Chapter banner */}
-                        <div className={cn("genotab-banner sticky top-[52px] z-20 mb-1 flex items-center gap-2 rounded-[20px] bg-gradient-to-l px-3.5 py-2.5 text-white shadow-[0_12px_24px_-18px_rgba(6,60,40,0.9)]", currentStyle.banner)}>
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-[13px] font-black backdrop-blur-sm">
+                        <div className="sticky top-2 z-20 mb-1 flex items-center gap-2.5 rounded-[20px] border border-white/10 bg-[#081a15]/95 px-3.5 py-2.5 shadow-[0_16px_34px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl">
+                          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-[13px] font-black text-[#241503] shadow-lg", "from-amber-200 via-amber-400 to-orange-500")}>
                             {faNum(chapterIndex + 1)}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[11.5px] font-extrabold">{chapter.titleFa}</p>
-                            <p className="truncate text-[8.5px] font-semibold text-white/75">{chapter.description}</p>
+                            <p className="truncate text-[12px] font-extrabold text-white">{chapter.titleFa}</p>
+                            <p className="truncate text-[9px] font-semibold text-white/45">{chapter.description}</p>
                           </div>
-                          <div className="w-14 shrink-0">
-                            <Progress value={chapterPercent} tone="white" className="h-1.5" />
-                            <p className="mt-0.5 text-left text-[8px] font-extrabold text-white/85">{faNum(chapterDone)}/{faNum(chapter.lessons.length)}</p>
+                          <div className="w-16 shrink-0">
+                            <Progress value={chapterPercent} className="h-1.5" />
+                            <p className="mt-1 text-left text-[8.5px] font-extrabold text-white/60">{faNum(chapterDone)}/{faNum(chapter.lessons.length)}</p>
                           </div>
                         </div>
 
-                        <div className="relative flex flex-col items-center gap-6 px-2 pb-3 pt-5">
-                          {/* soft glow behind the path */}
-                          <span className="pointer-events-none absolute inset-x-16 top-8 bottom-8 rounded-full bg-emerald-200/25 blur-2xl" aria-hidden />
+                        <div className="relative flex flex-col items-center gap-7 px-2 pb-4 pt-8">
+                          <span className="pointer-events-none absolute inset-x-12 bottom-8 top-10 rounded-full bg-emerald-400/[0.08] blur-3xl" aria-hidden />
 
                           {chapter.lessons.map((lesson, lessonIndex) => {
                             const dx = OFFSETS[lessonIndex % OFFSETS.length];
                             const prevDx = lessonIndex === 0 ? 0 : OFFSETS[(lessonIndex - 1) % OFFSETS.length];
-                            const angle = -Math.atan2(dx - prevDx, 68) * (180 / Math.PI);
+                            const angle = -Math.atan2(dx - prevDx, 74) * (180 / Math.PI);
                             const isCurrent = lesson.unlocked && !lesson.completed;
                             const isPerfect = lesson.total != null && lesson.score === lesson.total;
                             return (
-                              <div key={lesson.id} className="relative z-10 flex flex-col items-center" style={{ transform: `translateX(${dx}px)` }}>
+                              <div
+                                key={lesson.id}
+                                className="gt-path-node relative z-10 flex flex-col items-center"
+                                style={{ "--dx": dx } as CSSProperties}
+                              >
                                 {lessonIndex > 0 ? (
                                   <span
                                     className={cn(
-                                      "absolute -top-[26px] left-1/2 h-[26px] w-0 -translate-x-1/2 border-l-[3px] border-dashed",
-                                      lesson.unlocked ? "border-emerald-300" : "border-slate-200",
+                                      "absolute -top-[30px] left-1/2 h-[30px] w-0 -translate-x-1/2 border-l-2 border-dashed",
+                                      lesson.unlocked ? "border-emerald-300/50" : "border-white/15",
                                     )}
                                     style={{ transform: `translateX(-50%) rotate(${angle}deg)` }}
                                     aria-hidden
@@ -434,8 +575,8 @@ export default function GenotabPage() {
                                 <div className="relative">
                                   {isCurrent ? (
                                     <>
-                                      <span className="genotab-ring absolute inset-0 rounded-full border-4 border-emerald-400/70" aria-hidden />
-                                      <span className="absolute -top-7 right-1/2 translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B1512] px-2.5 py-1 text-[8.5px] font-extrabold text-white shadow-lg">
+                                      <span className="genotab-ring absolute inset-0 rounded-full border-4 border-emerald-300/60" aria-hidden />
+                                      <span className="absolute -top-8 right-1/2 translate-x-1/2 whitespace-nowrap rounded-full border border-amber-300/40 bg-[#241a05] px-2.5 py-1 text-[9px] font-extrabold text-amber-200 shadow-lg">
                                         شروع کن!
                                       </span>
                                     </>
@@ -453,11 +594,11 @@ export default function GenotabPage() {
                                       "genotab-node relative flex size-[68px] cursor-pointer flex-col items-center justify-center rounded-full border-b-[6px] text-center",
                                       lesson.completed
                                         ? isPerfect
-                                          ? "border-amber-600 bg-gradient-to-b from-amber-300 to-amber-500 text-white"
-                                          : "border-emerald-800 bg-gradient-to-b from-[#22C55E] to-[#0E9F55] text-white"
+                                          ? "border-amber-600 bg-gradient-to-b from-amber-300 to-amber-500 text-[#241503]"
+                                          : "border-emerald-700 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white"
                                         : lesson.unlocked
-                                          ? cn("genotab-bob border-emerald-800 bg-gradient-to-b from-[#2EE07E] to-[#12B76A] text-white")
-                                          : "cursor-not-allowed border-slate-300 bg-gradient-to-b from-slate-100 to-slate-200 text-slate-400 shadow-none",
+                                          ? "genotab-bob border-emerald-700 bg-gradient-to-b from-[#2EE07E] to-[#0E9F55] text-white"
+                                          : "cursor-not-allowed border-white/10 bg-white/[0.06] text-white/35 shadow-none",
                                     )}
                                     title={`${lesson.titleFa} — ${LEVEL_LABELS[lesson.level] ?? lesson.level}`}
                                   >
@@ -471,26 +612,28 @@ export default function GenotabPage() {
                                     <span className="mt-0.5 text-[9px] font-black leading-none">{faNum(lesson.order)}</span>
                                   </button>
                                   {lesson.completed ? (
-                                    <span className="absolute -bottom-1 -left-1 flex size-5 items-center justify-center rounded-full bg-white text-[10px] shadow-md ring-1 ring-amber-200">
+                                    <span className="absolute -bottom-1 -left-1 flex size-5 items-center justify-center rounded-full border border-amber-200/40 bg-[#1a1505] text-[10px] shadow-md">
                                       <Star className="size-3 fill-amber-400 text-amber-400" />
                                     </span>
                                   ) : null}
                                 </div>
-                                <span className={cn("mt-1.5 max-w-[124px] truncate text-center text-[10px] font-extrabold", lesson.unlocked ? "text-slate-700" : "text-slate-400")}>
+                                <span className={cn("mt-2 max-w-[128px] truncate rounded-full px-2 py-0.5 text-center text-[10px] font-extrabold", lesson.unlocked ? "bg-black/25 text-white/90" : "text-white/35")}>
                                   {lesson.titleFa}
                                 </span>
                                 {lesson.total ? (
                                   <span
                                     className={cn(
-                                      "mt-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8.5px] font-extrabold",
-                                      isPerfect ? "bg-amber-50 text-amber-700" : "bg-white text-slate-400 ring-1 ring-slate-100",
+                                      "mt-1 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[8.5px] font-extrabold",
+                                      isPerfect
+                                        ? "border-amber-300/35 bg-amber-400/10 text-amber-200"
+                                        : "border-white/10 bg-white/[0.04] text-white/55",
                                     )}
                                   >
                                     {isPerfect ? <Sparkles className="size-2.5" /> : null}
                                     {faNum(lesson.score ?? 0)}/{faNum(lesson.total)}
                                   </span>
                                 ) : (
-                                  <span className="mt-0.5 text-[8px] font-bold text-slate-400">{faNum(lesson.minutes)} دقیقه</span>
+                                  <span className="mt-1 text-[8px] font-bold text-white/40">{faNum(lesson.minutes)} دقیقه</span>
                                 )}
                               </div>
                             );
@@ -505,10 +648,10 @@ export default function GenotabPage() {
                               className={cn(
                                 "genotab-node inline-flex items-center gap-1.5 rounded-full border-b-[5px] px-4 py-2.5 text-[10.5px] font-extrabold",
                                 chapter.examPassed
-                                  ? "border-amber-600 bg-gradient-to-b from-amber-300 to-amber-500 text-white"
+                                  ? "border-amber-600 bg-gradient-to-b from-amber-300 to-amber-500 text-[#241503]"
                                   : chapter.examUnlocked
-                                    ? "cursor-pointer border-violet-800 bg-gradient-to-b from-violet-400 to-violet-600 text-white"
-                                    : "cursor-not-allowed border-slate-300 bg-gradient-to-b from-slate-100 to-slate-200 text-slate-400 shadow-none",
+                                    ? "cursor-pointer border-violet-700 bg-gradient-to-b from-violet-400 to-violet-600 text-white"
+                                    : "cursor-not-allowed border-white/10 bg-white/[0.06] text-white/35 shadow-none",
                               )}
                             >
                               {chapter.examPassed ? <Trophy className="size-4" /> : chapter.examUnlocked ? <BookOpen className="size-4" /> : <Lock className="size-3.5" />}
@@ -526,12 +669,12 @@ export default function GenotabPage() {
                     disabled={!path.examUnlocked}
                     onClick={() => setRoute({ kind: "exam", examKind: "course", courseSlug: currentCourse.slug })}
                     className={cn(
-                      "flex w-full items-center justify-center gap-2 rounded-[22px] px-4 py-3.5 text-[12px] font-extrabold transition-all",
+                      "flex w-full items-center justify-center gap-2 rounded-[22px] px-4 py-4 text-[12.5px] font-black transition-all",
                       path.examPassed
-                        ? "bg-gradient-to-l from-amber-200 to-amber-50 text-amber-900 ring-1 ring-amber-300"
+                        ? "border border-amber-300/40 bg-amber-400/10 text-amber-200"
                         : path.examUnlocked
-                          ? "cursor-pointer border-b-4 border-black/30 bg-[#0B1512] text-white hover:-translate-y-0.5"
-                          : "cursor-not-allowed bg-slate-100 text-slate-400",
+                          ? "cursor-pointer border border-amber-200/50 bg-gradient-to-l from-amber-300 via-amber-400 to-orange-400 text-[#241503] shadow-[0_18px_40px_-16px_rgba(251,191,36,0.8)] hover:-translate-y-0.5"
+                          : "cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-white/35",
                     )}
                   >
                     {path.examPassed ? <Trophy className="size-4" /> : <GraduationCap className="size-4" />}
@@ -547,15 +690,17 @@ export default function GenotabPage() {
           {screen === "badges" ? <BadgesScreen achievements={home.achievements} /> : null}
           {screen === "review" ? (
             <div className="space-y-3">
-              <div>
-                <h1 className="text-[15px] font-black text-slate-900">مرور اشتباهات</h1>
-                <p className="text-[9.5px] font-semibold text-slate-400">هر پاسخ غلط با پاسخ درست و توضیح علمی، تا وقتی «مرور شد» بزنی</p>
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <div>
+                  <h1 className="text-[16px] font-black text-white">مرور اشتباهات</h1>
+                  <p className="mt-0.5 text-[10px] font-semibold text-white/45">هر پاسخ غلط با پاسخ درست و توضیح علمی، تا وقتی «مرور شد» بزنی</p>
+                </div>
               </div>
               <ReviewPanel />
             </div>
           ) : null}
-        </main>
-      </div>
+        </div>
+      </main>
 
       <BottomNav active={screen} onNavigate={go} onResume={resume} resumeDisabled={!nextLessonId} />
     </div>

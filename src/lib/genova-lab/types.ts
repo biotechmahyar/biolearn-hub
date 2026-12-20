@@ -143,6 +143,61 @@ export type LabState = {
   unreadCount: number;
 };
 
+export type QuickQuestion = {
+  id: string;
+  skill: string;
+  skillName: string;
+  difficulty: string;
+  prompt: string;
+  options: { id: string; label: string }[];
+};
+
+export type StartChallengeResult = {
+  challengeId: string;
+  questions: QuickQuestion[];
+  secondsPerQuestion: number;
+  dailyLimit: number;
+  usedToday: number;
+  index: number;
+  correct: number;
+  combo: number;
+  bestCombo: number;
+  resumed: boolean;
+};
+
+export type AnswerChallengeResult =
+  | {
+      correct: boolean;
+      done: false;
+      correctOptionId: string;
+      explanation: string;
+      index: number;
+      combo: number;
+      bestCombo: number;
+    }
+  | {
+      correct: boolean;
+      done: true;
+      correctOptionId: string;
+      explanation: string;
+      index: number;
+      combo: number;
+      bestCombo: number;
+      rewards: {
+        xp: number;
+        coins: number;
+        levelUp: boolean;
+        oldLevel: number;
+        newLevel: number;
+        newTitle: string;
+        allCorrect: boolean;
+        correctCount: number;
+        totalQuestions: number;
+        bestCombo: number;
+      };
+      player: { level: number; xp: number; xpNeeded: number; totalXp: number; coins: number };
+    };
+
 export type SubmitResult =
   | {
       correct: false;

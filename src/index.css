@@ -333,6 +333,58 @@
 }
 
 /* ── Virtual Lab premium dark theme ─────────────────────────────────────── */
+/* ── GENOVA LAB standalone app palette (dark neon biolab) ── */
+.gl-app {
+  color-scheme: dark;
+  --background: #07120f;
+  --foreground: #f1f7f4;
+  --card: #0c1e1a;
+  --card-foreground: #f1f7f4;
+  --popover: #0c1e1a;
+  --popover-foreground: #f1f7f4;
+  --primary: #fbbf24;
+  --primary-foreground: #201403;
+  --secondary: rgba(255, 255, 255, 0.07);
+  --secondary-foreground: #e6f1ec;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #93a8a2;
+  --accent: #12352e;
+  --accent-foreground: #99f6e4;
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.10);
+  --ring: #fbbf24;
+  --destructive: #f43f5e;
+  --destructive-foreground: #fff1f2;
+  font-feature-settings: "ss01", "ss02";
+}
+.gl-app .gl-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 191, 36, 0.28) transparent;
+}
+.gl-app .gl-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.gl-app .gl-scrollbar::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.28); border-radius: 999px; }
+.gl-app .gl-scrollbar::-webkit-scrollbar-track { background: transparent; }
+
+/* Panels from LabPanels use theme tokens; lift a few legacy light-only tints for the dark shell */
+.gl-app .bg-card { background-color: rgba(255, 255, 255, 0.04); }
+.gl-app .text-emerald-700 { color: #6ee7b7; }
+.gl-app .text-amber-700 { color: #fcd34d; }
+.gl-app .text-sky-700 { color: #7dd3fc; }
+.gl-app .text-violet-700 { color: #c4b5fd; }
+.gl-app .text-teal-700 { color: #5eead4; }
+.gl-app .text-slate-800,
+.gl-app .text-slate-900 { color: #f1f7f4; }
+.gl-app .text-slate-600 { color: rgba(241, 247, 244, 0.62); }
+.gl-app .text-slate-500 { color: rgba(241, 247, 244, 0.5); }
+.gl-app input::placeholder,
+.gl-app textarea::placeholder { color: rgba(255, 255, 255, 0.3); }
+.gl-app table thead tr { border-color: rgba(255, 255, 255, 0.1); }
+.gl-app table tbody tr { border-color: rgba(255, 255, 255, 0.07); }
+@keyframes gl-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .lab-app { font-feature-settings: "ss01", "ss02"; }
 .lab-app input, .lab-app textarea, .lab-app select {
   background: rgba(255,255,255,0.04) !important;
@@ -866,10 +918,132 @@
 }
 .genotab-node:hover { transform: translateY(-2px) scale(1.03); }
 .genotab-node:active { transform: translateY(2px) scale(0.98); }
-.genotab-banner {
-  background-image: radial-gradient(circle at 12% 20%, rgba(255, 255, 255, 0.28) 0, transparent 34%),
-    radial-gradient(circle at 88% 82%, rgba(255, 255, 255, 0.2) 0, transparent 38%);
+/* Highlights sit in a pseudo-element so they never replace the Tailwind
+   gradient background (that bug made white banner text invisible). */
+.genotab-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: radial-gradient(circle at 12% 20%, rgba(255, 255, 255, 0.26) 0, transparent 34%),
+    radial-gradient(circle at 88% 82%, rgba(255, 255, 255, 0.18) 0, transparent 38%);
 }
+
+/* Path S-curve: full offsets on desktop, compressed on narrow phones. */
+.gt-path-node {
+  transform: translateX(var(--dx, 0px));
+}
+@media (max-width: 640px) {
+  .gt-path-node {
+    transform: translateX(calc(var(--dx, 0px) * 0.45));
+  }
+}
+
+/* ── ژن‌آموز (Genotab) — dark app theme ─────────────────────────────────── */
+.gt-app {
+  color-scheme: dark;
+  --background: #06110f;
+  --foreground: #f1f7f4;
+  --card: rgba(255, 255, 255, 0.045);
+  --card-foreground: #f1f7f4;
+  --popover: #0c1e1a;
+  --popover-foreground: #f1f7f4;
+  --primary: #fbbf24;
+  --primary-foreground: #241503;
+  --secondary: rgba(255, 255, 255, 0.07);
+  --secondary-foreground: #e6f1ec;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #9fb3ad;
+  --accent: #12352e;
+  --accent-foreground: #99f6e4;
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.10);
+  --ring: #fbbf24;
+  --destructive: #f43f5e;
+  --destructive-foreground: #fff1f2;
+  font-feature-settings: "ss01", "ss02";
+}
+.gt-app .gt-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 191, 36, 0.28) transparent;
+}
+.gt-app .gt-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.gt-app .gt-scroll::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.28); border-radius: 999px; }
+.gt-app .gt-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* Legacy light tints inside the remaining Genotab panels → dark glass. */
+.gt-app .bg-white { background-color: rgba(255, 255, 255, 0.045) !important; }
+.gt-app .bg-white\/70,
+.gt-app .bg-white\/80 { background-color: rgba(255, 255, 255, 0.035) !important; }
+.gt-app .bg-slate-50,
+.gt-app .bg-slate-100 { background-color: rgba(255, 255, 255, 0.06) !important; }
+.gt-app .bg-slate-200 { background-color: rgba(255, 255, 255, 0.10) !important; }
+.gt-app .bg-slate-300 { background-color: rgba(255, 255, 255, 0.16) !important; }
+.gt-app .bg-emerald-50,
+.gt-app .bg-emerald-50\/60,
+.gt-app .bg-emerald-50\/80,
+.gt-app .bg-emerald-100,
+.gt-app .bg-emerald-200 { background-color: rgba(52, 211, 153, 0.12) !important; }
+.gt-app .bg-amber-50,
+.gt-app .bg-amber-100,
+.gt-app .bg-amber-200 { background-color: rgba(251, 191, 36, 0.13) !important; }
+.gt-app .bg-rose-50,
+.gt-app .bg-rose-50\/80,
+.gt-app .bg-rose-100 { background-color: rgba(244, 63, 94, 0.13) !important; }
+.gt-app .bg-sky-50 { background-color: rgba(56, 189, 248, 0.12) !important; }
+.gt-app .bg-violet-50 { background-color: rgba(167, 139, 250, 0.13) !important; }
+.gt-app .bg-teal-50 { background-color: rgba(45, 212, 191, 0.12) !important; }
+.gt-app .from-emerald-100 { --tw-gradient-from: rgba(52, 211, 153, 0.28) !important; }
+.gt-app .to-emerald-50 { --tw-gradient-to: rgba(52, 211, 153, 0.08) !important; }
+.gt-app .from-amber-100 { --tw-gradient-from: rgba(251, 191, 36, 0.22) !important; }
+.gt-app .from-amber-200 { --tw-gradient-from: rgba(251, 191, 36, 0.28) !important; }
+.gt-app .to-amber-50 { --tw-gradient-to: rgba(251, 191, 36, 0.06) !important; }
+.gt-app .border-white { border-color: rgba(255, 255, 255, 0.09) !important; }
+.gt-app .border-slate-100,
+.gt-app .border-slate-200 { border-color: rgba(255, 255, 255, 0.10) !important; }
+.gt-app .border-slate-300 { border-color: rgba(255, 255, 255, 0.16) !important; }
+.gt-app .border-emerald-100,
+.gt-app .border-emerald-200 { border-color: rgba(52, 211, 153, 0.24) !important; }
+.gt-app .border-amber-200 { border-color: rgba(251, 191, 36, 0.24) !important; }
+.gt-app .border-rose-200 { border-color: rgba(244, 63, 94, 0.26) !important; }
+.gt-app .text-slate-900,
+.gt-app .text-slate-800 { color: #f1f7f4 !important; }
+.gt-app .text-slate-700 { color: rgba(241, 247, 244, 0.82) !important; }
+.gt-app .text-slate-600 { color: rgba(241, 247, 244, 0.70) !important; }
+.gt-app .text-slate-500 { color: rgba(241, 247, 244, 0.55) !important; }
+.gt-app .text-slate-400 { color: rgba(241, 247, 244, 0.45) !important; }
+.gt-app .text-slate-300 { color: rgba(241, 247, 244, 0.34) !important; }
+.gt-app .text-emerald-900,
+.gt-app .text-emerald-800 { color: #a7f3d0 !important; }
+.gt-app .text-emerald-700 { color: #6ee7b7 !important; }
+.gt-app .text-emerald-600 { color: #34d399 !important; }
+.gt-app .text-amber-900,
+.gt-app .text-amber-800 { color: #fde68a !important; }
+.gt-app .text-amber-700 { color: #fcd34d !important; }
+.gt-app .text-amber-600 { color: #fbbf24 !important; }
+.gt-app .text-rose-700,
+.gt-app .text-rose-600 { color: #fda4af !important; }
+.gt-app .text-sky-900,
+.gt-app .text-sky-700 { color: #7dd3fc !important; }
+.gt-app .text-violet-700 { color: #c4b5fd !important; }
+.gt-app .text-teal-700 { color: #5eead4 !important; }
+.gt-app .text-violet-600 { color: #a78bfa !important; }
+.gt-app input,
+.gt-app select,
+.gt-app textarea {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f1f7f4 !important;
+}
+.gt-app input::placeholder,
+.gt-app textarea::placeholder { color: rgba(255, 255, 255, 0.3) !important; }
+.gt-app select option { background-color: #0c1e1a; color: #f1f7f4; }
+.gt-app input[type="checkbox"] { accent-color: #fbbf24; }
+.gt-app .disabled\:bg-slate-200:disabled { background-color: rgba(255, 255, 255, 0.07) !important; }
+.gt-app .disabled\:text-slate-400:disabled { color: rgba(255, 255, 255, 0.38) !important; }
+.gt-app .disabled\:border-slate-300:disabled { border-color: rgba(255, 255, 255, 0.10) !important; }
+.gt-app table thead tr { border-color: rgba(255, 255, 255, 0.1); }
 
 /* Testimonials marquee: smooth auto-scroll, pauses on hover or focus */
 @keyframes testimonial-marquee {

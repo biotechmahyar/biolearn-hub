@@ -81,6 +81,7 @@ import {
   Layers,
   Loader2,
   Lock,
+  FlaskConical,
   Gamepad2,
   Clock,
   Mail,
@@ -1700,70 +1701,108 @@ function AdminCourses() {
   );
 }
 
-// ── Game Toggle (فعال/غیرفعال کردن بازی بلاکچین) ─────────────────────────────────────
+// ── Game Toggle (فعال/غیرفعال کردن GENOVA LAB و بازی بلاکچین) ─────────────────────
 function AdminGameToggle() {
-  const enabled = useQuery(api.siteSettings.isGameEnabled);
+  const labEnabled = useQuery(api.siteSettings.isGenovaLabEnabled);
+  const toggleLab = useMutation(api.siteSettings.toggleGenovaLab);
+  const gameEnabled = useQuery(api.siteSettings.isGameEnabled);
   const toggleGame = useMutation(api.siteSettings.toggleGame);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"lab" | "game" | null>(null);
 
-  const handleToggle = async (target: boolean) => {
-    setBusy(true);
+  const handleToggle = async (which: "lab" | "game", target: boolean) => {
+    setBusy(which);
     try {
-      await toggleGame({ enabled: target });
-      toast.success(target ? "بازی بلاکچین فعال شد" : "بازی بلاکچین غیرفعال شد");
+      if (which === "lab") {
+        await toggleLab({ enabled: target });
+        toast.success(target ? "GENOVA LAB فعال شد" : "GENOVA LAB غیرفعال شد");
+      } else {
+        await toggleGame({ enabled: target });
+        toast.success(target ? "بازی بلاکچین فعال شد" : "بازی بلاکچین غیرفعال شد");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "خطا");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+
+  const rows = [
+    {
+      key: "lab" as const,
+      name: "GENOVA LAB",
+      icon: FlaskConical,
+      enabled: labEnabled,
+      activeText: "GENOVA LAB فعال است",
+      inactiveText: "GENOVA LAB غیرفعال است",
+      activeDesc: "بازی از سایت، صفحهٔ مستقل خودش و ربات ژنوا در دسترس است.",
+      inactiveDesc: "ورود به بازی از همهٔ مسیرها بسته می‌شود و پیام «محیط در حال توسعه است» نمایش داده می‌شود.",
+      disableLabel: "غیرفعال کردن GENOVA LAB",
+      enableLabel: "فعال کردن GENOVA LAB",
+    },
+    {
+      key: "game" as const,
+      name: "بازی بلاکچین ژنوا",
+      icon: Gamepad2,
+      enabled: gameEnabled,
+      activeText: "بازی بلاکچین فعال است",
+      inactiveText: "بازی بلاکچین غیرفعال است",
+      activeDesc: "کاربران با کلیک روی بنر بازی، وارد صفحهٔ بازی می‌شوند.",
+      inactiveDesc: "با کلیک روی بنر بازی، صفحهٔ «این بخش در حال توسعه است» نمایش داده می‌شود.",
+      disableLabel: "غیرفعال کردن بازی بلاکچین",
+      enableLabel: "فعال کردن بازی بلاکچین",
+    },
+  ];
 
   return (
     <div className="space-y-5">
       <SectionHeader
         title="تنظیمات بازی"
-        subtitle="فعال/غیرفعال کردن بازی بلاکچین ژنوا"
+        subtitle="فعال/غیرفعال کردن GENOVA LAB و بازی بلاکچین ژنوا"
       />
       <Card className="border-border/70 shadow-sm">
         <CardContent className="space-y-4 py-5">
-          {enabled === undefined ? (
+          {(labEnabled === undefined || gameEnabled === undefined) ? (
             <div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin" /></div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-                <div className="flex items-center gap-3">
-                  <div className={`flex size-11 items-center justify-center rounded-xl ${enabled ? "bg-sky-500/10 text-sky-500" : "bg-amber-500/10 text-amber-500"}`}>
-                    {enabled ? <Gamepad2 className="size-5" /> : <Lock className="size-5" />}
+              {rows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <div key={row.key} className="space-y-3 rounded-xl border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className={`flex size-11 items-center justify-center rounded-xl ${row.enabled ? "bg-teal-500/10 text-teal-500" : "bg-amber-500/10 text-amber-500"}`}>
+                          {row.enabled ? <Icon className="size-5" /> : <Lock className="size-5" />}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold">{row.enabled ? row.activeText : row.inactiveText}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{row.enabled ? row.activeDesc : row.inactiveDesc}</p>
+                        </div>
+                      </div>
+                      <Badge variant={row.enabled ? "default" : "secondary"} className="text-xs">
+                        {row.enabled ? "فعال" : "غیرفعال"}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {row.enabled ? (
+                        <Button variant="destructive" size="sm" disabled={busy !== null} onClick={() => void handleToggle(row.key, false)}>
+                          {busy === row.key ? <Loader2 className="ml-1.5 size-4 animate-spin" /> : null}
+                          {row.disableLabel}
+                        </Button>
+                      ) : (
+                        <Button size="sm" disabled={busy !== null} onClick={() => void handleToggle(row.key, true)}>
+                          {busy === row.key ? <Loader2 className="ml-1.5 size-4 animate-spin" /> : null}
+                          {row.enableLabel}
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-bold">{enabled ? "بازی بلاکچین فعال است" : "بازی بلاکچین غیرفعال است"}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {enabled
-                        ? "کاربران با کلیک روی بنر بازی، وارد صفحه بازی می‌شوند."
-                        : "با کلیک روی بنر بازی، صفحه «این بخش در حال توسعه است» نمایش داده می‌شود."}
-                    </p>
-                  </div>
-                </div>
-                <Badge variant={enabled ? "default" : "secondary"} className="text-xs">
-                  {enabled ? "فعال" : "غیرفعال"}
-                </Badge>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {enabled ? (
-                  <Button variant="destructive" size="sm" disabled={busy} onClick={() => void handleToggle(false)}>
-                    {busy ? <Loader2 className="ml-1.5 size-4 animate-spin" /> : null}
-                    غیرفعال کردن بازی
-                  </Button>
-                ) : (
-                  <Button size="sm" disabled={busy} onClick={() => void handleToggle(true)}>
-                    {busy ? <Loader2 className="ml-1.5 size-4 animate-spin" /> : null}
-                    فعال کردن بازی
-                  </Button>
-                )}
-              </div>
+                );
+              })}
               <div className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
-                وقتی بازی غیرفعال باشد، کلیک روی بنر «بازی بلاکچین ژنوا» در صفحه اصلی به جای ورود به بازی،
-                صفحه «این بخش در حال توسعه است» را باز می‌کند. سایر بخش‌های سایت بدون تغییر کار می‌کنند.
+                وقتی GENOVA LAB غیرفعال باشد، هیچ‌کس نمی‌تواند وارد آن شود؛ چه از سایت، چه از صفحهٔ مستقل بازی،
+                چه از ربات ژنوا و چه با درخواست مستقیم به سرور. به جای بازی، پیام «محیط در حال توسعه است» نمایش
+                داده می‌شود. سایر بخش‌های سایت بدون تغییر کار می‌کنند.
               </div>
             </>
           )}

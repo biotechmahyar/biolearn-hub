@@ -51,7 +51,7 @@ export function HomeScreen({ nav, user }: { nav: MiniNav; user: MiniUser }) {
   const notifications = useQuery(api.support.listNotifications, {});
   const announcements = useQuery(api.notifications.listAnnouncements, {});
   const quiz = useQuery(api.tests.getDailyQuiz, {});
-  const gameEnabled = useQuery(api.siteSettings.isGameEnabled);
+  const gameEnabled = useQuery(api.siteSettings.isGenovaLabEnabled);
 
   const isAdmin = user.role === "admin" || user.role === "site_admin";
   const loading = enrollments === undefined;
@@ -81,7 +81,7 @@ export function HomeScreen({ nav, user }: { nav: MiniNav; user: MiniUser }) {
     { label: "گروهها", icon: Users, onClick: () => nav({ name: "groups" }) },
     { label: "آزمایشگاه مجازی", icon: FlaskConical, onClick: () => { window.open("/lab", "_blank"); } },
     ...(gameEnabled === true
-      ? [{ label: "GENOVA LAB", icon: Pickaxe, onClick: () => { window.open("/genova-lab", "_blank"); } }]
+      ? [{ label: "GENOVA LAB", icon: Pickaxe, onClick: () => nav({ name: "game" }) }]
       : []),
   ];
 
