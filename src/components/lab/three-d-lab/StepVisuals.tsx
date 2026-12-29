@@ -3,7 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { ChevronLeft, ChevronRight, Eye, Move3d, RotateCcw, SlidersHorizontal } from "lucide-react";
-import type { StationId } from "@/lib/virtual-lab-3d/lab-store";
+import { useLabStore, type StationId } from "@/lib/virtual-lab-3d/lab-store";
 import { STATION_BY_ID } from "./experiments";
 import { cn } from "@/lib/utils";
 
@@ -1248,19 +1248,25 @@ function StepScene({ id, v }: { id: StationId; v: Record<string, number> }) {
 export function InteractiveSteps({ id }: { id: StationId }) {
   const exp = STATION_BY_ID[id];
   const steps = CONFIG[id];
+  const storedLive = useLabStore((s) => s.liveParams[id]);
+  const setLiveParam = useLabStore((s) => s.setLiveParam);
+  const resetLiveParams = useLabStore((s) => s.resetLiveParams);
   const defaults = useMemo(() => {
     const out: Record<string, number> = {};
     for (const s of steps) for (const p of s.params) out[p.key] = p.initial;
     return out;
   }, [steps]);
 
-  const [values, setValues] = useState<Record<string, number>>(defaults);
+  const [values, setValues] = useState<Record<string, number>>(() => ({ ...defaults, ...(storedLive ?? {}) }));
   const [stepIdx, setStepIdx] = useState(0);
   const [visited, setVisited] = useState<Set<number>>(new Set([0]));
 
   const step = steps[stepIdx];
 
-  const setValue = (key: string, value: number) => setValues((prev) => ({ ...prev, [key]: value }));
+  const setValue = (key: string, value: number) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    setLiveParam(id, key, value);
+  };
 
   const go = (idx: number) => {
     const next = clamp(idx, 0, steps.length - 1);
@@ -1272,6 +1278,7 @@ export function InteractiveSteps({ id }: { id: StationId }) {
     setValues(defaults);
     setStepIdx(0);
     setVisited(new Set([0]));
+    resetLiveParams(id);
   };
 
   return (
@@ -1317,7 +1324,7 @@ export function InteractiveSteps({ id }: { id: StationId }) {
 
       {/* interactive 3D illustration */}
       <div className="relative mt-2.5 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-sky-50 to-emerald-50 shadow-sm">
-        <div className="h-[240px] w-full touch-none" dir="ltr">
+        <div className="h-[260px] w-full touch-none sm:h-[300px]" dir="ltr">
           <Canvas shadows dpr={[1, 1.6]} camera={{ fov: 38, position: [0, 1.8, 3.5], near: 0.1, far: 30 }}>
             <hemisphereLight args={["#ffffff", "#cbd5e1", 1.1]} />
             <ambientLight intensity={0.35} />
@@ -1338,7 +1345,7 @@ export function InteractiveSteps({ id }: { id: StationId }) {
           برای چرخش، صحنه را بکش
         </span>
         <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-white/85 px-2 py-1 text-[9.5px] font-bold text-emerald-700 shadow-sm">
-          نمای سه‌بعدی
+          زنده؛ میله‌ها روی دستگاه واقعی هم اثر می‌کنند
         </span>
       </div>
 

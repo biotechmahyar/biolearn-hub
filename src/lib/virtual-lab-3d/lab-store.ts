@@ -77,12 +77,24 @@ interface LabStore {
   };
   room: RoomId;
   hoveredId: StationId | null;
+  hoveredSampleId: string | null;
   panelId: StationId | null;
+  sampleId: string | null;
+  samplesOpen: boolean;
+  vrMode: boolean;
+  /** Live values of the station sliders, rendered on the 3D models in real time. */
+  liveParams: Record<string, Record<string, number>>;
   progress: Record<string, StationProgress>;
   setRoom: (room: RoomId) => void;
   setLocked: (locked: boolean) => void;
   setHoveredId: (id: StationId | null) => void;
+  setHoveredSampleId: (id: string | null) => void;
   setPanelId: (id: StationId | null) => void;
+  setSampleId: (id: string | null) => void;
+  setSamplesOpen: (open: boolean) => void;
+  setVrMode: (on: boolean) => void;
+  setLiveParam: (id: StationId, key: string, value: number) => void;
+  resetLiveParams: (id: StationId) => void;
   completeStation: (id: StationId, score: number) => void;
   resetProgress: () => void;
 }
@@ -96,18 +108,37 @@ export const useLabStore = create<LabStore>((set) => ({
   },
   room: loadRoom(),
   hoveredId: null,
+  hoveredSampleId: null,
   panelId: null,
+  sampleId: null,
+  samplesOpen: false,
+  vrMode: false,
+  liveParams: {},
   progress: loadProgress(),
   setRoom: (room) => {
     saveRoom(room);
-    set({ room, hoveredId: null, panelId: null });
+    set({ room, hoveredId: null, hoveredSampleId: null, panelId: null, sampleId: null, samplesOpen: false });
   },
   setLocked: (locked) =>
     set((s) => ({
       manager: { ...s.manager, locked },
     })),
   setHoveredId: (hoveredId) => set({ hoveredId }),
-  setPanelId: (panelId) => set({ panelId }),
+  setHoveredSampleId: (hoveredSampleId) => set({ hoveredSampleId }),
+  setPanelId: (panelId) => set({ panelId, sampleId: null }),
+  setSampleId: (sampleId) => set({ sampleId, panelId: null }),
+  setSamplesOpen: (samplesOpen) => set({ samplesOpen }),
+  setVrMode: (vrMode) => set({ vrMode }),
+  setLiveParam: (id, key, value) =>
+    set((s) => ({
+      liveParams: { ...s.liveParams, [id]: { ...(s.liveParams[id] ?? {}), [key]: value } },
+    })),
+  resetLiveParams: (id) =>
+    set((s) => {
+      const next = { ...s.liveParams };
+      delete next[id];
+      return { liveParams: next };
+    }),
   completeStation: (id, score) =>
     set((s) => {
       const prev = s.progress[id];
