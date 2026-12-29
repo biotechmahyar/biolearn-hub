@@ -119,7 +119,11 @@ export default function BotApp() {
   const name = (user?.name ?? "").trim() || "دانشجوی ژنوا";
 
   return (
-    <div className="gl-app dark relative isolate flex h-dvh flex-col overflow-hidden bg-[#06110f] text-white" dir="rtl">
+    <div
+      className="gl-app dark relative isolate flex h-screen flex-col overflow-hidden bg-[#06110f] text-white"
+      style={{ height: "100dvh" }}
+      dir="rtl"
+    >
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-[#071612] via-[#06110f] to-[#040c0a]" />
         <div className="absolute -top-40 right-1/4 size-[520px] rounded-full bg-emerald-500/20 blur-[150px]" />
@@ -168,7 +172,7 @@ export default function BotApp() {
       </header>
 
       {/* App content — each app keeps its own bottom dock. */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
         {tab === "genotab" ? (
           <GenotabPage key="genotab" embedded />
         ) : (

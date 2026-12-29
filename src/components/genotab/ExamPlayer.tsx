@@ -105,7 +105,7 @@ export function ExamPlayer({
       <div
         className={cn(
           "gt-app dark relative overflow-hidden bg-[var(--gt-bg)] px-4 py-8",
-          embedded ? "h-full min-h-0 overflow-y-auto gt-scroll" : "min-h-screen",
+          embedded ? "gt-scroll h-full max-h-full min-h-0 touch-pan-y overflow-y-auto overscroll-contain" : "min-h-screen",
         )}
         dir="rtl"
       >
@@ -157,7 +157,7 @@ export function ExamPlayer({
       <div
         className={cn(
           "gt-app dark relative overflow-hidden bg-[var(--gt-bg)] px-4 py-8",
-          embedded ? "h-full min-h-0 overflow-y-auto gt-scroll" : "min-h-screen",
+          embedded ? "gt-scroll h-full max-h-full min-h-0 touch-pan-y overflow-y-auto overscroll-contain" : "min-h-screen",
         )}
         dir="rtl"
       >
@@ -197,7 +197,7 @@ export function ExamPlayer({
     <div
       className={cn(
         "gt-app dark relative flex flex-col overflow-hidden bg-[var(--gt-bg)] text-white",
-        embedded ? "h-full min-h-0" : "min-h-screen",
+        embedded ? "h-full max-h-full min-h-0 flex-1" : "min-h-screen",
       )}
       dir="rtl"
     >
@@ -226,8 +226,9 @@ export function ExamPlayer({
         ref={mainRef}
         className={cn(
           "gt-scroll relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5",
-          embedded && "overflow-y-auto",
+          embedded && "min-h-0 touch-pan-y overflow-y-auto overscroll-contain pb-28",
         )}
+        style={embedded ? { WebkitOverflowScrolling: "touch", touchAction: "pan-y" } : undefined}
       >
 
       {question ? (

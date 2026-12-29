@@ -181,7 +181,7 @@ export function LessonPlayer({
     <div
       className={cn(
         "gt-app dark relative flex flex-col bg-[var(--gt-bg)] text-white",
-        embedded ? "h-full min-h-0 overflow-hidden" : "min-h-screen",
+        embedded ? "h-full max-h-full min-h-0 flex-1 overflow-hidden" : "min-h-screen",
       )}
       dir="rtl"
     >
@@ -224,8 +224,9 @@ export function LessonPlayer({
         ref={mainRef}
         className={cn(
           "gt-scroll relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5",
-          embedded && "overflow-y-auto",
+          embedded && "min-h-0 touch-pan-y overflow-y-auto overscroll-contain pb-28",
         )}
+        style={embedded ? { WebkitOverflowScrolling: "touch", touchAction: "pan-y" } : undefined}
       >
         {phase === "cards" && card ? (
           <div className="space-y-4">
