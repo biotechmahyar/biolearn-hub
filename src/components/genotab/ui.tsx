@@ -106,7 +106,7 @@ export function BottomNav({
       className="absolute bottom-0 left-1/2 z-40 w-full max-w-[520px] -translate-x-1/2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       aria-label="منوی ژن‌آموز"
     >
-      <div className="relative rounded-[30px] border border-white/10 bg-[#081714]/95 px-1.5 pb-2 pt-2 shadow-[0_28px_60px_-14px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl">
+      <div className="relative rounded-[30px] border border-white/10 bg-[var(--gt-panel)] px-1.5 pb-2 pt-2 shadow-[0_28px_60px_-14px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl">
         <span className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-amber-300/60 to-transparent" />
         <div className="flex items-end justify-between gap-0.5">
           {NAV_ITEMS.map((item) => {

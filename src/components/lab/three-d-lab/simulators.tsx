@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Minus, Plus, RotateCcw, XCircle } from "lucide-react";
 import type { StationId } from "@/lib/virtual-lab-3d/lab-store";
+import { ExtraStationSimulator } from "./simulators-extra";
 import { cn } from "@/lib/utils";
 
 type SimProps = {
@@ -1745,5 +1746,7 @@ export function StationSimulator({ id, done, onComplete }: { id: StationId } & S
       return <PipetteSim done={done} onComplete={onComplete} />;
     case "gel":
       return <GelSim done={done} onComplete={onComplete} />;
+    default:
+      return <ExtraStationSimulator id={id} done={done} onComplete={onComplete} />;
   }
 }

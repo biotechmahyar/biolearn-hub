@@ -23,12 +23,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { LAB_EXPERIMENTS, STATION_BY_ID } from "./experiments";
+import { LAB_ROOMS, ROOM_BY_ID } from "./rooms";
 import { LabRoom, LabStations } from "./Room";
 import { StationSimulator } from "./simulators";
 import { InteractiveSteps } from "./StepVisuals";
 import { preloadLab } from "./preload";
 import { LabErrorBoundary } from "./LabErrorBoundary";
-import { useLabStore, type StationId } from "@/lib/virtual-lab-3d/lab-store";
+import { useLabStore, type RoomId, type StationId } from "@/lib/virtual-lab-3d/lab-store";
 
 const PLAYER_BOUNDS = { minX: -5.65, maxX: 5.65, minZ: -3.55, maxZ: 4.45 };
 const PLAYER_RADIUS = 0.3;
@@ -56,9 +57,11 @@ function hitsObstacle(x: number, z: number) {
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 function Player({
+  room,
   onInteract,
   onToggleHelp,
 }: {
+  room: RoomId;
   onInteract: (id: StationId) => void;
   onToggleHelp: () => void;
 }) {
@@ -66,6 +69,13 @@ function Player({
   const pos = useRef(new THREE.Vector3(0, 1.62, 4.1));
   const yaw = useRef(0);
   const pitch = useRef(0);
+
+  // Each room has its own benches; start every room visit from the door.
+  useEffect(() => {
+    pos.current.set(0, 1.62, 4.1);
+    yaw.current = 0;
+    pitch.current = 0;
+  }, [room]);
   const keys = useRef<Record<string, boolean>>({});
   const interactRef = useRef(onInteract);
   const helpRef = useRef(onToggleHelp);
@@ -197,6 +207,7 @@ function Player({
     const fx = -Math.sin(yaw.current);
     const fz = -Math.cos(yaw.current);
     for (const exp of LAB_EXPERIMENTS) {
+      if (exp.room !== st.room) continue;
       const dx = exp.anchor[0] - pos.current.x;
       const dz = exp.anchor[1] - pos.current.z;
       const dist = Math.hypot(dx, dz);
@@ -244,6 +255,8 @@ export default function Lab3D() {
   const panelId = useLabStore((s) => s.panelId);
   const locked = useLabStore((s) => s.manager.locked);
   const progress = useLabStore((s) => s.progress);
+  const room = useLabStore((s) => s.room);
+  const setRoom = useLabStore((s) => s.setRoom);
   const setPanelId = useLabStore((s) => s.setPanelId);
   const setLocked = useLabStore((s) => s.setLocked);
   const completeStation = useLabStore((s) => s.completeStation);
@@ -288,8 +301,20 @@ export default function Lab3D() {
     };
   }, [loadAttempt]);
 
-  const doneCount = LAB_EXPERIMENTS.filter((e) => progress[e.id]?.done).length;
+  const roomMeta = ROOM_BY_ID[room];
+  const roomExperiments = LAB_EXPERIMENTS.filter((e) => e.room === room);
+  const doneCount = roomExperiments.filter((e) => progress[e.id]?.done).length;
   const totalScore = LAB_EXPERIMENTS.reduce((sum, e) => sum + (progress[e.id]?.score ?? 0), 0);
+
+  const switchRoom = useCallback(
+    (next: RoomId) => {
+      if (next === room) return;
+      setRoom(next);
+      setIntroOpen(false);
+      toast.success(`وارد ${ROOM_BY_ID[next].label} شدی.`);
+    },
+    [room, setRoom],
+  );
 
   const requestLock = useCallback(() => {
     const el = canvasRef.current;
@@ -363,7 +388,6 @@ export default function Lab3D() {
     return () => {
       if (document.pointerLockElement) document.exitPointerLock();
       const st = useLabStore.getState();
-      st.setPanelId(null);
       st.setHoveredId(null);
       st.setLocked(false);
       document.body.style.cursor = "auto";
@@ -441,8 +465,8 @@ export default function Lab3D() {
             canvasRef.current = gl.domElement;
           }}
         >
-          <color attach="background" args={["#dfe9e8"]} />
-          <fog attach="fog" args={["#dfe9e8", 16, 34]} />
+          <color attach="background" args={[roomMeta.fog]} />
+          <fog attach="fog" args={[roomMeta.fog, 16, 34]} />
           <hemisphereLight args={["#ffffff", "#cbd5e1", 1]} />
           <ambientLight intensity={0.35} />
           <directionalLight
@@ -457,9 +481,9 @@ export default function Lab3D() {
             shadow-camera-near={0.5}
             shadow-camera-far={25}
           />
-          <LabRoom />
-          <LabStations hoveredId={hoveredId} progress={progress} onOpen={openStation} />
-          <Player onInteract={openStation} onToggleHelp={toggleHelp} />
+          <LabRoom room={room} />
+          <LabStations hoveredId={hoveredId} progress={progress} room={room} onOpen={openStation} />
+          <Player room={room} onInteract={openStation} onToggleHelp={toggleHelp} />
         </Canvas>
 
         {/* ── TOP BAR ── */}
@@ -469,7 +493,9 @@ export default function Lab3D() {
               <FlaskConical className="size-5 text-emerald-300" />
             </span>
             <div>
-              <h3 className="text-[14px] font-extrabold leading-tight sm:text-[16px]">آزمایشگاه سه‌بعدی ژنوا</h3>
+              <h3 className="text-[14px] font-extrabold leading-tight sm:text-[16px]">
+                {roomMeta.emoji} {roomMeta.label}
+              </h3>
               <p className="mt-0.5 hidden text-[11px] text-white/70 sm:block">
                 با <span dir="ltr" className="font-mono">WASD</span> راه برو، ماوس را بچرخان و با{" "}
                 <span dir="ltr" className="font-mono">E</span> وارد تجهیزات شو.
@@ -480,7 +506,7 @@ export default function Lab3D() {
           <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
             <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[11.5px] font-bold text-white ring-1 ring-white/15 backdrop-blur-md sm:inline-flex">
               <Trophy className="size-3.5 text-amber-300" />
-              <Fa n={doneCount} /> از <Fa n={LAB_EXPERIMENTS.length} /> آزمایش
+              <Fa n={doneCount} /> از <Fa n={roomExperiments.length} /> آزمایش
             </span>
             <button
               type="button"
@@ -512,11 +538,40 @@ export default function Lab3D() {
           </div>
         </div>
 
+        {/* ── ROOM SWITCHER ── */}
+        <div className="pointer-events-none absolute inset-x-0 top-[60px] z-20 flex justify-center px-3 sm:top-[68px]">
+          <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-slate-950/75 p-1 text-[11px] font-extrabold text-white shadow-xl backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {LAB_ROOMS.map((r) => {
+              const active = r.id === room;
+              const roomDone = LAB_EXPERIMENTS.filter((e) => e.room === r.id && progress[e.id]?.done).length;
+              const roomTotal = LAB_EXPERIMENTS.filter((e) => e.room === r.id).length;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => switchRoom(r.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 transition-all ${
+                    active
+                      ? "bg-gradient-to-l from-emerald-400 to-teal-500 text-slate-950 shadow-lg"
+                      : "text-white/65 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span>{r.emoji}</span>
+                  <span>{r.short}</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? "bg-slate-950/15" : "bg-white/10"}`}>
+                    <Fa n={roomDone} />/<Fa n={roomTotal} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* ── TASK LIST ── */}
         {tasksOpen && !panelId && (
-          <div className="absolute right-3 top-[70px] z-20 max-h-[58%] w-[calc(100%-1.5rem)] max-w-[270px] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/75 p-2.5 text-white shadow-2xl backdrop-blur-md sm:right-4 sm:top-[82px]">
+          <div className="absolute right-3 top-[108px] z-20 max-h-[52%] w-[calc(100%-1.5rem)] max-w-[270px] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/75 p-2.5 text-white shadow-2xl backdrop-blur-md sm:right-4 sm:top-[116px]">
             <div className="mb-2 flex items-center justify-between px-1">
-              <p className="text-[11.5px] font-bold text-white/80">فهرست آزمایش‌های امروز</p>
+              <p className="text-[11.5px] font-bold text-white/80">آزمایش‌های {roomMeta.label}</p>
               <button
                 type="button"
                 onClick={() => setTasksOpen(false)}
@@ -527,7 +582,7 @@ export default function Lab3D() {
               </button>
             </div>
             <ul className="space-y-1">
-              {LAB_EXPERIMENTS.map((exp) => {
+              {roomExperiments.map((exp) => {
                 const row = progress[exp.id];
                 return (
                   <li key={exp.id}>
@@ -701,10 +756,10 @@ export default function Lab3D() {
 
               <div className="mt-4 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
                 <p className="flex items-center gap-1.5 text-[12px] font-bold text-emerald-300">
-                  <Target className="size-4" /> میزهای آزمایشگاه
+                  <Target className="size-4" /> {roomMeta.emoji} {roomMeta.label} — {roomMeta.subtitle}
                 </p>
                 <ul className="mt-2 space-y-1.5 text-[11.5px] text-white/75">
-                  {LAB_EXPERIMENTS.map((exp) => (
+                  {roomExperiments.map((exp) => (
                     <li key={exp.id} className="flex items-center gap-2">
                       <Beaker className="size-3.5 shrink-0 text-emerald-400/80" />
                       <span className="font-semibold text-white/90">{exp.title}</span>

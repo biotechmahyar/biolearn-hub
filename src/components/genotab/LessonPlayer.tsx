@@ -43,10 +43,12 @@ const LEVEL_LABELS: Record<string, string> = {
 
 export function LessonPlayer({
   lessonId,
+  embedded = false,
   onExit,
   onOpenLesson,
 }: {
   lessonId: string;
+  embedded?: boolean;
   onExit: () => void;
   onOpenLesson: (id: string) => void;
 }) {
@@ -66,6 +68,7 @@ export function LessonPlayer({
   const [submitting, setSubmitting] = useState(false);
   const resumed = useRef(false);
   const lastResponse = useRef("");
+  const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (resumed.current || !view) return;
@@ -75,16 +78,21 @@ export function LessonPlayer({
     }
   }, [view]);
 
+  // Every new card / question starts at the top of the scroll area.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [phase, cardIndex, practiceIndex, assessmentIndex, feedback]);
+
   if (view === undefined) {
     return (
-      <div className="gt-app dark flex min-h-screen items-center justify-center bg-[#06110f]">
+      <div className={cn("gt-app dark flex items-center justify-center bg-[var(--gt-bg)]", embedded ? "h-full min-h-0" : "min-h-screen")}>
         <Loader2 className="size-6 animate-spin text-emerald-300" />
       </div>
     );
   }
   if (view === null) {
     return (
-      <div className="gt-app dark flex min-h-screen flex-col items-center justify-center bg-[#06110f] p-6 text-center">
+      <div className={cn("gt-app dark flex flex-col items-center justify-center bg-[var(--gt-bg)] p-6 text-center", embedded ? "h-full min-h-0" : "min-h-screen")}>
         <p className="text-sm font-bold text-white/70">این درس یافت نشد.</p>
         <button type="button" onClick={onExit} className="mt-3 rounded-full bg-gradient-to-l from-amber-300 via-amber-400 to-orange-400 px-5 py-2 text-xs font-black text-[#241503]">
           بازگشت
@@ -170,12 +178,24 @@ export function LessonPlayer({
   };
 
   return (
-    <div className="gt-app dark relative flex min-h-screen flex-col bg-[#06110f] text-white" dir="rtl">
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute -top-40 right-1/4 size-[520px] rounded-full bg-emerald-500/15 blur-[150px]" />
-        <div className="absolute -bottom-40 -left-20 size-[440px] rounded-full bg-amber-500/10 blur-[150px]" />
+    <div
+      className={cn(
+        "gt-app dark relative flex flex-col bg-[var(--gt-bg)] text-white",
+        embedded ? "h-full min-h-0 overflow-hidden" : "min-h-screen",
+      )}
+      dir="rtl"
+    >
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div
+          className="absolute -top-40 right-1/4 size-[520px] rounded-full blur-[150px]"
+          style={{ backgroundColor: "var(--gt-glow1)" }}
+        />
+        <div
+          className="absolute -bottom-40 -left-20 size-[440px] rounded-full blur-[150px]"
+          style={{ backgroundColor: "var(--gt-glow2)" }}
+        />
       </div>
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#061310]/90 text-white backdrop-blur-xl">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-white/10 bg-[var(--gt-header)] text-white backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2.5">
           <button
             type="button"
@@ -200,7 +220,13 @@ export function LessonPlayer({
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5">
+      <main
+        ref={mainRef}
+        className={cn(
+          "gt-scroll relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5",
+          embedded && "overflow-y-auto",
+        )}
+      >
         {phase === "cards" && card ? (
           <div className="space-y-4">
             {cardIndex === 0 ? (

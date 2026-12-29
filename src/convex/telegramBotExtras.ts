@@ -210,7 +210,11 @@ export const botAiAsk = action({
     // Normalize so we never produce "/v1/v1/chat/completions".
     const rawBase = (config.baseUrl || "").trim().replace(/\/+$/, "");
     const base = rawBase.replace(/\/v1$/, "");
-    const system = config.systemPrompt || "شما یک دستیار تخصصی علوم زیستی هستید.";
+    const baseSystem = config.systemPrompt || "شما یک دستیار تخصصی علوم زیستی هستید.";
+    const system =
+      baseSystem +
+      "\n\nپاسخ را فقط به زبان فارسی روان و کوتاه بده. از HTML، تگ، markdown و ستاره استفاده نکن. " +
+      "از حروف انگلیسی و اعداد لاتین استفاده نکن و حرکات (فتحه، کسره، ضمه، تشدید) روی کلمات نگذار.";
     let answer = "";
     try {
       if (config.provider === "anthropic") {

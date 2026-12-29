@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Eye, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+import * as THREE from "three";
+import { ChevronLeft, ChevronRight, Eye, Move3d, RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { StationId } from "@/lib/virtual-lab-3d/lab-store";
 import { STATION_BY_ID } from "./experiments";
 import { cn } from "@/lib/utils";
@@ -42,32 +45,24 @@ const CONFIG: Record<StationId, VisualStep[]> = {
     {
       title: "انتخاب حجم محلول",
       hint: "حجم نهایی را تنظیم کن؛ سطح مایع در بالن و جرم لازم NaCl را ببین.",
-      params: [
-        { key: "volume", label: "حجم نهایی", min: 50, max: 1000, step: 50, unit: "میلی‌لیتر", initial: 250 },
-      ],
+      params: [{ key: "volume", label: "حجم نهایی", min: 50, max: 1000, step: 50, unit: "میلی‌لیتر", initial: 250 }],
     },
     {
       title: "توزین NaCl",
       hint: "جرم نمک را با ترازو مقایسه کن. خطای مجاز ۳٪ است.",
-      params: [
-        { key: "mass", label: "جرم NaCl", min: 0, max: 10, step: 0.05, unit: "گرم", initial: 2.25 },
-      ],
+      params: [{ key: "mass", label: "جرم NaCl", min: 0, max: 10, step: 0.05, unit: "گرم", initial: 2.25 }],
     },
     {
       title: "استریل با اتوکلاو",
       hint: "دمای اتوکلاو را تنظیم کن؛ بخار مرطوب باید به ۱۲۱ درجه برسد.",
-      params: [
-        { key: "temp", label: "دمای اتوکلاو", min: 60, max: 135, step: 1, unit: "°C", initial: 121 },
-      ],
+      params: [{ key: "temp", label: "دمای اتوکلاو", min: 60, max: 135, step: 1, unit: "°C", initial: 121 }],
     },
   ],
   pcr: [
     {
       title: "چیدن واکنش روی یخ",
       hint: "حجم مستر میکس را تنظیم کن؛ مجموع واکنش باید ۲۰ میکرولیتر شود.",
-      params: [
-        { key: "mix", label: "مستر میکس", min: 0, max: 18, step: 0.5, unit: "µL", initial: 10 },
-      ],
+      params: [{ key: "mix", label: "مستر میکس", min: 0, max: 18, step: 0.5, unit: "µL", initial: 10 }],
     },
     {
       title: "برنامهٔ دمایی",
@@ -147,9 +142,7 @@ const CONFIG: Record<StationId, VisualStep[]> = {
     {
       title: "تنظیم حجم و سرسمپلر",
       hint: "حجم پیپت را تغییر بده؛ مقدار مایع داخل سرسمپلر را ببین.",
-      params: [
-        { key: "vol", label: "حجم پیپت", min: 1, max: 1000, step: 1, unit: "µL", initial: 100 },
-      ],
+      params: [{ key: "vol", label: "حجم پیپت", min: 1, max: 1000, step: 1, unit: "µL", initial: 100 }],
     },
     {
       title: "کار با پیستون",
@@ -172,6 +165,72 @@ const CONFIG: Record<StationId, VisualStep[]> = {
       ],
     },
   ],
+  "protein-assay": [
+    {
+      title: "رنگ‌سنجی BCA در ۵۶۲ نانومتر",
+      hint: "جذب چاهک‌ها را تغییر بده؛ شدت رنگ بنفش میکروپلیت و غلظت محاسبه‌شده عوض می‌شود.",
+      params: [{ key: "abs", label: "جذب A562", min: 0, max: 1, step: 0.005, initial: 0.42 }],
+    },
+    {
+      title: "ضریب رقیق‌سازی نمونه",
+      hint: "ضریب رقیق‌سازی را تنظیم کن تا غلظت نهایی پروتئین را ببینی.",
+      params: [{ key: "dil", label: "ضریب رقیق‌سازی", min: 1, max: 20, step: 1, initial: 5 }],
+    },
+  ],
+  "sds-page": [
+    {
+      title: "درصد ژل پلی‌آکریل‌آمید",
+      hint: "درصد آکریل‌آمید را تغییر بده؛ پروتئین‌های کوچک‌تر سریع‌تر جدا می‌شوند.",
+      params: [{ key: "acryl", label: "آکریل‌آمید", min: 8, max: 15, step: 1, unit: "٪", initial: 12 }],
+    },
+    {
+      title: "ولتاژ و زمان اجرا",
+      hint: "ولتاژ و زمان را تنظیم کن؛ باندها در ژل عمودی حرکت می‌کنند.",
+      params: [
+        { key: "voltage", label: "ولتاژ", min: 40, max: 200, step: 10, unit: "V", initial: 120 },
+        { key: "time", label: "زمان", min: 10, max: 120, step: 5, unit: "دقیقه", initial: 60 },
+      ],
+    },
+  ],
+  "western-blot": [
+    {
+      title: "انتقال روی غشا",
+      hint: "زمان انتقال را تغییر بده؛ باندهای پروتئین روی غشا ظاهر می‌شوند.",
+      params: [{ key: "transfer", label: "زمان انتقال", min: 15, max: 120, step: 5, unit: "دقیقه", initial: 60 }],
+    },
+    {
+      title: "غلظت آنتی‌بادی",
+      hint: "غلظت آنتی‌بادی را تغییر بده؛ شدت باند هدف و پس‌زمینه را ببین.",
+      params: [{ key: "ab", label: "آنتی‌بادی", min: 1, max: 10, step: 1, unit: "µg/mL", initial: 5 }],
+    },
+  ],
+  "colony-count": [
+    {
+      title: "رقت‌سازی کشت",
+      hint: "رقت را تغییر بده؛ تعداد کلنی‌های روی پلیت عوض می‌شود.",
+      params: [{ key: "dil", label: "رقت (۱۰ به توان)", min: 1, max: 6, step: 1, initial: 5 }],
+    },
+    {
+      title: "شمارش کلنی قابل اعتماد",
+      hint: "تعداد کلنی شمارش‌شده را تنظیم کن؛ پلیت بین ۳۰ تا ۳۰۰ کلنی معتبر است.",
+      params: [{ key: "n", label: "تعداد کلنی", min: 0, max: 120, step: 1, initial: 45 }],
+    },
+  ],
+  fermentation: [
+    {
+      title: "دما و pH فرمانتاسیون",
+      hint: "دما و pH را تغییر بده؛ رنگ محیط کشت و صفحهٔ کنترل عوض می‌شود.",
+      params: [
+        { key: "temp", label: "دما", min: 20, max: 45, step: 1, unit: "°C", initial: 37 },
+        { key: "ph", label: "pH", min: 4, max: 9, step: 0.1, initial: 7 },
+      ],
+    },
+    {
+      title: "همزن و هوادهی",
+      hint: "دور همزن را تغییر بده؛ سرعت پره‌ها و حباب‌ها را ببین.",
+      params: [{ key: "rpm", label: "دور همزن", min: 100, max: 1200, step: 50, unit: "rpm", initial: 600 }],
+    },
+  ],
 };
 
 function fd(n: number, digits = 0) {
@@ -182,416 +241,1007 @@ function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
 }
 
-function Txt({ x, y, children, size = 11, fill = "#334155", bold = false, anchor = "middle" }: {
-  x: number;
-  y: number;
-  children: string;
-  size?: number;
-  fill?: string;
-  bold?: boolean;
-  anchor?: "start" | "middle" | "end";
-}) {
+function hslForPh(ph: number) {
+  return `hsl(${clamp(ph, 0, 14) * 18}, 70%, 48%)`;
+}
+
+function Table() {
   return (
-    <text x={x} y={y} fontSize={size} fill={fill} fontWeight={bold ? 700 : 500} textAnchor={anchor}>
+    <group>
+      <mesh position={[0, -0.04, 0]} receiveShadow>
+        <boxGeometry args={[2.6, 0.08, 1.5]} />
+        <meshStandardMaterial color="#eef4f2" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[2.5, 1.4]} />
+        <meshStandardMaterial color="#f8fbfa" roughness={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+function Spinner({ speed, children, position = [0, 0, 0] }: { speed: number; children: React.ReactNode; position?: [number, number, number] }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (ref.current) ref.current.rotation.y += speed * dt;
+  });
+  return (
+    <group ref={ref} position={position}>
       {children}
-    </text>
+    </group>
   );
 }
 
-function Scene({ id, v }: { id: StationId; v: Record<string, number> }) {
-  const common = (
-    <svg viewBox="0 0 360 200" className="h-auto w-full" style={{ direction: "ltr" }}>
-      <rect x="0" y="0" width="360" height="200" fill="#f8fafc" />
-      {scene(id, v)}
-    </svg>
+function Bubbles({ active, color = "#fef3c7" }: { active: boolean; color?: string }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((s) => {
+    if (!ref.current) return;
+    ref.current.position.y = active ? Math.sin(s.clock.elapsedTime * 2.4) * 0.03 : 0;
+  });
+  return (
+    <group ref={ref}>
+      {Array.from({ length: 8 }, (_, i) => (
+        <mesh key={i} position={[Math.sin(i * 1.4) * 0.13, 0.12 + i * 0.04, Math.cos(i * 2.1) * 0.13]}>
+          <sphereGeometry args={[0.012 + (i % 3) * 0.005, 8, 8]} />
+          <meshStandardMaterial color={color} transparent opacity={0.65} />
+        </mesh>
+      ))}
+    </group>
   );
-  return common;
 }
 
-function scene(id: StationId, v: Record<string, number>) {
+function Bottles({ colors = ["#38bdf8", "#fbbf24", "#f472b6"], x = -0.9 }: { colors?: string[]; x?: number }) {
+  return (
+    <group>
+      {colors.map((c, i) => (
+        <group key={i} position={[x + i * 0.2, 0, -0.45]}>
+          <mesh position={[0, 0.11, 0]} castShadow>
+            <cylinderGeometry args={[0.065, 0.075, 0.22, 16]} />
+            <meshStandardMaterial color={c} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.25, 0]}>
+            <cylinderGeometry args={[0.03, 0.04, 0.07, 12]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function StepScene({ id, v }: { id: StationId; v: Record<string, number> }) {
   switch (id) {
     case "ph": {
-      const ph = v.pH ?? 7.4;
+      const ph = v.buffer !== undefined ? v.buffer : (v.pH ?? 7.4);
       const depth = v.depth ?? 60;
-      const hue = clamp(ph, 0, 14) * 18;
-      const liquid = `hsl(${hue}, 70%, 48%)`;
-      const shown = v.buffer !== undefined ? v.buffer : ph;
+      const liquid = hslForPh(ph);
       return (
-        <>
-          {/* beaker */}
-          <rect x="40" y="52" width="120" height="108" rx="10" fill="#ffffff" stroke="#94a3b8" strokeWidth="2" />
-          <rect x="46" y={150 - 70} width="108" height="70" rx="6" fill={liquid} opacity="0.75" />
-          <line x1="40" y1="95" x2="58" y2="95" stroke="#94a3b8" />
-          <line x1="40" y1="120" x2="58" y2="120" stroke="#94a3b8" />
-          <line x1="40" y1="145" x2="58" y2="145" stroke="#94a3b8" />
-          {/* electrode */}
-          <rect x="94" y="14" width="10" height={36 + depth * 0.85} rx="5" fill="#64748b" />
-          <rect x="90" y="12" width="18" height="16" rx="4" fill="#334155" />
-          {/* meter */}
-          <rect x="196" y="58" width="128" height="92" rx="14" fill="#1e293b" />
-          <rect x="208" y="72" width="104" height="40" rx="7" fill="#0f172a" />
-          <Txt x={260} y={99} size={22} fill="#34d399" bold>
-            {fd(shown, 2)}
-          </Txt>
-          <Txt x={260} y={132} size={10} fill="#94a3b8">
-            {shown < 7 ? "اسیدی" : shown > 7 ? "بازی" : "خنثی"}
-          </Txt>
-          <circle cx="214" cy="138" r="4" fill={shown >= 4 && shown <= 10 ? "#34d399" : "#f87171"} />
-          <Txt x={100} y={184} size={11} fill="#64748b">
-            {depth >= 50 ? "الکترود در مایع فرو رفته است" : "الکترود را عمیق‌تر ببر"}
-          </Txt>
-        </>
+        <group>
+          <Table />
+          <group position={[0.15, 0, 0.05]}>
+            <mesh position={[0, 0.28, 0]} castShadow>
+              <cylinderGeometry args={[0.3, 0.3, 0.56, 32, 1, true]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.05} side={THREE.DoubleSide} />
+            </mesh>
+            <mesh position={[0, 0.18, 0]}>
+              <cylinderGeometry args={[0.275, 0.275, 0.34, 28]} />
+              <meshStandardMaterial color={liquid} transparent opacity={0.82} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.3, 0.012, 8, 32]} />
+              <meshStandardMaterial color="#cbd5e1" roughness={0.3} />
+            </mesh>
+            {/* electrode dipping with depth */}
+            <mesh position={[0.02, 0.86 - depth * 0.0035, 0]}>
+              <cylinderGeometry args={[0.022, 0.022, 0.95, 12]} />
+              <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.3} />
+            </mesh>
+            <mesh position={[0.02, 1.34 - depth * 0.0035, 0]}>
+              <cylinderGeometry args={[0.04, 0.04, 0.1, 12]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.4} />
+            </mesh>
+          </group>
+          {/* pH meter */}
+          <group position={[-0.72, 0, 0.12]} rotation={[0, 0.3, 0]}>
+            <mesh position={[0, 0.2, 0]} castShadow>
+              <boxGeometry args={[0.42, 0.3, 0.26]} />
+              <meshStandardMaterial color="#334155" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.24, 0.14]}>
+              <boxGeometry args={[0.28, 0.14, 0.02]} />
+              <meshStandardMaterial color={liquid} emissive={liquid} emissiveIntensity={0.5} />
+            </mesh>
+            <mesh position={[0, 0.1, 0.14]}>
+              <boxGeometry args={[0.16, 0.04, 0.02]} />
+              <meshStandardMaterial color="#94a3b8" roughness={0.4} />
+            </mesh>
+          </group>
+          <Bottles x={-0.35} />
+        </group>
       );
     }
     case "saline": {
-      const volume = v.volume ?? 250;
+      const vol = v.volume ?? 250;
       const mass = v.mass ?? 2.25;
       const temp = v.temp ?? 121;
-      const expected = volume * 0.009;
-      const level = 20 + (volume / 1000) * 78;
-      const okMass = Math.abs(mass - expected) <= expected * 0.03 + 0.001;
+      const fill = clamp(vol / 1000, 0.1, 1);
       return (
-        <>
-          {/* flask */}
-          <path d="M70 40 H128 V84 L156 162 H42 L70 84 Z" fill="#ffffff" stroke="#94a3b8" strokeWidth="2" />
-          <path
-            d={`M${42 + (156 - 42) * 0} 162 L${70 + (1 - (level - 20) / 78) * 0} 162 Z`}
-            fill="none"
-          />
-          <path
-            d={`M${58 - (level / 100) * -12} ${162 - level * 0.62} L${140 + (level / 100) * -12} ${162 - level * 0.62} L156 162 H42 Z`}
-            fill="#38bdf8"
-            opacity="0.65"
-          />
-          <Txt x={99} y={178} size={11} fill="#475569">
-            {`${fd(volume)} mL`}
-          </Txt>
+        <group>
+          <Table />
+          {/* volumetric flask */}
+          <group position={[0.1, 0, 0.05]}>
+            <mesh position={[0, 0.36, 0]}>
+              <sphereGeometry args={[0.33, 32, 32]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.3} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.28, 0]} scale={[1, fill * 0.8, 1]}>
+              <sphereGeometry args={[0.29, 28, 28]} />
+              <meshStandardMaterial color="#38bdf8" transparent opacity={0.72} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.78, 0]}>
+              <cylinderGeometry args={[0.075, 0.085, 0.42, 20]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.35} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 1.0, 0]}>
+              <cylinderGeometry args={[0.1, 0.1, 0.03, 20]} />
+              <meshStandardMaterial color="#cbd5e1" roughness={0.4} />
+            </mesh>
+          </group>
           {/* balance */}
-          <rect x="200" y="70" width="126" height="72" rx="12" fill="#1e293b" />
-          <Txt x={263} y={100} size={20} fill={okMass ? "#34d399" : "#fbbf24"} bold>
-            {`${fd(mass, 2)} g`}
-          </Txt>
-          <Txt x={263} y={124} size={10} fill="#94a3b8">
-            {`مقدار لازم: ${fd(expected, 2)} g`}
-          </Txt>
-          <Txt x={263} y={40} size={12} fill="#0f766e" bold>
-            {`دمای اتوکلاو: ${fd(temp)}°C`}
-          </Txt>
-          {[0, 1, 2].map((i) => (
-            <path
-              key={i}
-              d={`M${226 + i * 34} 58 q8 -10 0 -20 q-8 -10 0 -20`}
-              fill="none"
-              stroke="#0ea5e9"
-              strokeWidth="2"
-              opacity={temp >= 115 ? 0.85 : 0.2}
-            />
-          ))}
-        </>
+          <group position={[-0.68, 0, 0.15]}>
+            <mesh position={[0, 0.07, 0]} castShadow>
+              <boxGeometry args={[0.5, 0.14, 0.42]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.145, 0]}>
+              <cylinderGeometry args={[0.18, 0.18, 0.02, 28]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.4} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 0.16 + mass * 0.005, 0]}>
+              <coneGeometry args={[0.035 + mass * 0.008, 0.04 + mass * 0.012, 16]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0.1, 0.22]}>
+              <boxGeometry args={[0.2, 0.07, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.7} />
+            </mesh>
+          </group>
+          {/* autoclave */}
+          <group position={[0.85, 0, -0.2]}>
+            <mesh position={[0, 0.28, 0]} castShadow>
+              <boxGeometry args={[0.42, 0.56, 0.4]} />
+              <meshStandardMaterial color="#dbe4e8" roughness={0.4} metalness={0.25} />
+            </mesh>
+            <mesh position={[0, 0.3, 0.21]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.15, 0.15, 0.03, 24]} />
+              <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 0.5, 0.21]}>
+              <boxGeometry args={[0.16, 0.06, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive="#f59e0b" emissiveIntensity={clamp((temp - 60) / 75, 0.2, 1)} />
+            </mesh>
+            {temp > 100 && (
+              <mesh position={[0, 0.66 + clamp((temp - 100) / 60, 0, 0.2), 0]}>
+                <sphereGeometry args={[0.07, 12, 12]} />
+                <meshStandardMaterial color="#ffffff" transparent opacity={0.35} />
+              </mesh>
+            )}
+          </group>
+        </group>
       );
     }
     case "pcr": {
-      const mix = v.mix ?? 10;
-      const den = v.denature ?? 95;
-      const ann = v.anneal ?? 58;
-      const cycles = Math.round(v.cycles ?? 30);
-      const total = 20;
-      const water = Math.max(0, total - mix - 4);
-      const path = [];
-      for (let i = 0; i < Math.min(cycles, 12); i++) {
-        const x = 30 + i * 25;
-        path.push(`L${x} 60 L${x + 5} 60 L${x + 7} 150 L${x + 10} 150 L${x + 13} 105 L${x + 18} 105 L${x + 20} 60`);
-      }
+      const denature = v.denature ?? 95;
+      const anneal = v.anneal ?? 58;
+      const cycles = v.cycles ?? 30;
+      const copies = clamp(Math.round(cycles / 4), 1, 10);
+      const lidLift = clamp((denature - 80) / 18, 0, 1);
       return (
-        <>
-          <rect x="24" y="34" width="312" height="140" rx="12" fill="#ffffff" stroke="#cbd5e1" />
-          <Txt x={48} y={22} size={11} fill="#64748b" anchor="start">
-            {`پروفایل دمایی — ${fd(cycles)} چرخه`}
-          </Txt>
-          <path d={path.join(" ")} fill="none" stroke="#0d9488" strokeWidth="2.2" />
-          <Txt x={60} y={158} size={9} fill="#64748b">
-            {`${fd(den)}°C`}
-          </Txt>
-          <Txt x={150} y={158} size={9} fill="#64748b">
-            {`${fd(ann)}°C`}
-          </Txt>
-          <Txt x={260} y={158} size={9} fill="#64748b">
-            ۷۲°C
-          </Txt>
-          {/* tube mix bars */}
-          {[
-            { label: "مستر میکس", val: mix, color: "#0ea5e9" },
-            { label: "پرایمر", val: 2, color: "#a855f7" },
-            { label: "الگو", val: 2, color: "#f59e0b" },
-            { label: "آب", val: water, color: "#94a3b8" },
-          ].map((row, i) => (
-            <g key={row.label}>
-              <rect x="250" y={44 + i * 17} width="70" height="10" rx="5" fill="#e2e8f0" />
-              <rect x="250" y={44 + i * 17} width={clamp((row.val / 20) * 70, 2, 70)} height="10" rx="5" fill={row.color} />
-            </g>
+        <group>
+          <Table />
+          <mesh position={[0, 0.13, 0]} castShadow>
+            <boxGeometry args={[1.15, 0.26, 0.72]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.29, 0.12]} rotation={[-0.45, 0, 0]}>
+            <boxGeometry args={[1.0, 0.2, 0.03]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.3, 0.17]} rotation={[-0.45, 0, 0]}>
+            <boxGeometry args={[0.5, 0.11, 0.02]} />
+            <meshStandardMaterial
+              color="#0f172a"
+              emissive={anneal > 65 ? "#f59e0b" : "#34d399"}
+              emissiveIntensity={0.8}
+            />
+          </mesh>
+          {/* heated lid rises with denaturation temp */}
+          <mesh position={[0, 0.32 + lidLift * 0.12, -0.12]} rotation={[lidLift * 0.4, 0, 0]} castShadow>
+            <boxGeometry args={[0.98, 0.1, 0.42]} />
+            <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.2} />
+          </mesh>
+          {Array.from({ length: 8 }, (_, i) => (
+            <mesh key={i} position={[-0.35 + i * 0.1, 0.32, -0.12]}>
+              <cylinderGeometry args={[0.03, 0.03, 0.14, 12]} />
+              <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.7} roughness={0.1} />
+            </mesh>
           ))}
-          <Txt x={285} y={128} size={10} fill={Math.abs(total - (mix + 4 + water)) < 0.01 ? "#047857" : "#b45309"} bold>
-            {`مجموع: ${fd(mix + 4 + water, 1)} µL`}
-          </Txt>
-        </>
+          {/* amplified DNA copies floating above the block */}
+          {Array.from({ length: copies }, (_, i) => {
+            const angle = i * 1.1;
+            const r = 0.35 + (i % 3) * 0.12;
+            return (
+              <mesh key={i} position={[Math.cos(angle) * r, 0.72 + (i % 4) * 0.09, Math.sin(angle) * r * 0.5]}>
+                <sphereGeometry args={[0.035, 10, 10]} />
+                <meshStandardMaterial color={i % 2 === 0 ? "#38bdf8" : "#a78bfa"} emissive={i % 2 === 0 ? "#38bdf8" : "#a78bfa"} emissiveIntensity={0.4} />
+              </mesh>
+            );
+          })}
+          <mesh position={[0.46, 0.1, 0.38]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.03, 12]} />
+            <meshStandardMaterial color="#ef4444" roughness={0.4} />
+          </mesh>
+        </group>
       );
     }
     case "centrifuge": {
       const a = v.a ?? 1;
       const b = v.b ?? 1;
-      const rpm = v.rpm ?? 8000;
-      const balanced = Math.abs(a - b) < 0.001;
-      const dur = clamp(2.2 - (rpm / 16000) * 1.9, 0.25, 2.2);
-      const tubes = [
-        { x: 118, y: 62, vol: a, label: "۱" },
-        { x: 172, y: 112, vol: b, label: "۲" },
-        { x: 118, y: 162, vol: a, label: "۳" },
-        { x: 64, y: 112, vol: b, label: "۴" },
-      ];
+      const rpm = clamp(v.rpm ?? 8000, 0, 16000);
+      const speed = (rpm / 16000) * 14;
+      const unbalanced = Math.abs(a - b) > 0.15;
       return (
-        <>
-          <circle cx="118" cy="112" r="82" fill="#1e293b" />
-          <circle cx="118" cy="112" r="70" fill="#334155" />
-          <g>
-            {tubes.map((t) => (
-              <g key={t.label}>
-                <rect x={t.x - 11} y={t.y - 24} width="22" height="48" rx="5" fill="#e2e8f0" />
-                <rect x={t.x - 8} y={t.y + 24 - (t.vol / 2) * 42} width="16" height={(t.vol / 2) * 42} rx="4" fill="#38bdf8" />
-                <Txt x={t.x} y={t.y + 4} size={10} fill="#0f172a" bold>
-                  {t.label}
-                </Txt>
-              </g>
-            ))}
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              from="0 118 112"
-              to="360 118 112"
-              dur={`${dur}s`}
-              repeatCount="indefinite"
-            />
-          </g>
-          <rect x="222" y="56" width="112" height="96" rx="12" fill="#0f172a" />
-          <Txt x={278} y={86} size={18} fill="#34d399" bold>
-            {`${fd(rpm)} rpm`}
-          </Txt>
-          <Txt x={278} y={110} size={11} fill="#94a3b8">
-            {`${fd(v.time ?? 15)} دقیقه`}
-          </Txt>
-          <Txt x={278} y={134} size={11} fill={balanced ? "#34d399" : "#f87171"} bold>
-            {balanced ? "روتور متعادل" : "روتور نامتعادل!"}
-          </Txt>
-        </>
+        <group>
+          <Table />
+          <group position={[0, 0, 0.05]}>
+            <mesh position={[0, 0.16, 0]} castShadow>
+              <cylinderGeometry args={[0.48, 0.52, 0.32, 32]} />
+              <meshStandardMaterial color="#f1f5f9" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.335, 0]}>
+              <cylinderGeometry args={[0.46, 0.46, 0.04, 32]} />
+              <meshStandardMaterial color="#cbd5e1" roughness={0.35} metalness={0.2} />
+            </mesh>
+            <Spinner speed={unbalanced ? 0 : speed} position={[0, 0.4, 0]}>
+              <mesh>
+                <cylinderGeometry args={[0.34, 0.34, 0.05, 28]} />
+                <meshStandardMaterial color="#64748b" metalness={0.3} roughness={0.4} />
+              </mesh>
+              {[0, 1, 2, 3].map((i) => {
+                const angle = (i * Math.PI) / 2;
+                const fill = i % 2 === 0 ? a : b;
+                return (
+                  <group key={i} position={[Math.cos(angle) * 0.25, 0.07, Math.sin(angle) * 0.25]}>
+                    <mesh>
+                      <cylinderGeometry args={[0.055, 0.05, 0.18, 14]} />
+                      <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.5} roughness={0.1} />
+                    </mesh>
+                    <mesh position={[0, -0.05 + clamp(fill / 2, 0, 1) * 0.08, 0]}>
+                      <cylinderGeometry args={[0.042, 0.042, clamp(fill / 2, 0.05, 1) * 0.16, 12]} />
+                      <meshStandardMaterial color="#38bdf8" transparent opacity={0.8} />
+                    </mesh>
+                  </group>
+                );
+              })}
+            </Spinner>
+            <mesh position={[0, 0.1, 0.5]}>
+              <boxGeometry args={[0.24, 0.08, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive={unbalanced ? "#ef4444" : "#34d399"} emissiveIntensity={0.8} />
+            </mesh>
+            {unbalanced && (
+              <mesh position={[0, 0.56, 0]}>
+                <sphereGeometry args={[0.06, 12, 12]} />
+                <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={0.8} />
+              </mesh>
+            )}
+          </group>
+        </group>
       );
     }
     case "cellcount": {
-      const live = Math.round(v.live ?? 12);
-      const dead = Math.round(v.dead ?? 4);
+      const live = clamp(Math.round(v.live ?? 12), 0, 25);
+      const dead = clamp(Math.round(v.dead ?? 8), 0, 8);
       const dil = v.dil ?? 2;
-      const liveCells = new Set([0, 2, 3, 5, 7, 9, 11, 12, 14, 16, 19, 22, 1, 6, 8, 10, 13, 15, 17, 18, 20, 21, 23, 24, 4].slice(0, live));
-      const deadCells = new Set([4, 13, 17, 21, 0, 1, 2, 3, 5, 6].slice(0, dead));
-      const conc = (live / 4) * dil * 10000;
-      const viability = live + dead > 0 ? (live / (live + dead)) * 100 : 0;
+      const cells = [
+        ...Array.from({ length: live }, (_, i) => ({ kind: "live" as const, i })),
+        ...Array.from({ length: dead }, (_, i) => ({ kind: "dead" as const, i: i + live })),
+      ];
       return (
-        <>
-          <rect x="28" y="24" width="152" height="152" rx="12" fill="#ffffff" stroke="#94a3b8" strokeWidth="2" />
-          {Array.from({ length: 25 }, (_, i) => {
-            const cx = 43 + (i % 5) * 30;
-            const cy = 39 + Math.floor(i / 5) * 30;
-            const isDead = deadCells.has(i);
-            const isLive = !isDead && liveCells.has(i);
+        <group>
+          <Table />
+          {/* hemocytometer slide */}
+          <mesh position={[0.15, 0.05, 0.1]} castShadow>
+            <boxGeometry args={[1.0, 0.06, 0.56]} />
+            <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.45} roughness={0.05} />
+          </mesh>
+          <mesh position={[0.15, 0.085, 0.1]}>
+            <boxGeometry args={[0.86, 0.01, 0.44]} />
+            <meshStandardMaterial color="#f8fafc" transparent opacity={0.6} />
+          </mesh>
+          {/* grid lines */}
+          {Array.from({ length: 7 }, (_, i) => (
+            <mesh key={`gx-${i}`} position={[-0.2 + i * 0.115, 0.093, 0.1]}>
+              <boxGeometry args={[0.008, 0.004, 0.42]} />
+              <meshBasicMaterial color="#64748b" />
+            </mesh>
+          ))}
+          {Array.from({ length: 5 }, (_, i) => (
+            <mesh key={`gz-${i}`} position={[0.15, 0.093, -0.08 + i * 0.09]}>
+              <boxGeometry args={[0.84, 0.004, 0.008]} />
+              <meshBasicMaterial color="#64748b" />
+            </mesh>
+          ))}
+          {cells.map(({ kind, i }) => {
+            const gx = i % 7;
+            const gz = Math.floor(i / 7) % 5;
+            const x = -0.17 + gx * 0.108 + (i % 3) * 0.012;
+            const z = -0.06 + gz * 0.08 + (i % 2) * 0.014;
+            const color = kind === "live" ? "#22c55e" : "#3b82f6";
             return (
-              <g key={i}>
-                <rect x={cx - 13} y={cy - 13} width="26" height="26" rx="5" fill="#f1f5f9" stroke="#e2e8f0" />
-                {isLive && <circle cx={cx} cy={cy} r="8" fill="#34d399" />}
-                {isDead && <circle cx={cx} cy={cy} r="8" fill="#0ea5e9" opacity="0.8" />}
-              </g>
+              <mesh key={`${kind}-${i}`} position={[x, 0.1, z]}>
+                <sphereGeometry args={[clamp(0.018 + dil * 0.002, 0.018, 0.03), 10, 10]} />
+                <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.25} />
+              </mesh>
             );
           })}
-          <rect x="204" y="34" width="130" height="132" rx="12" fill="#0f172a" />
-          <Txt x={269} y={62} size={11} fill="#94a3b8">
-            {`زنده: ${fd(live)} · مرده: ${fd(dead)}`}
-          </Txt>
-          <Txt x={269} y={92} size={15} fill="#34d399" bold>
-            {`${conc.toLocaleString("fa-IR", { notation: "scientific", maximumFractionDigits: 1 })} cell/mL`}
-          </Txt>
-          <Txt x={269} y={122} size={13} fill="#fbbf24" bold>
-            {`زنده‌مانی: ${fd(viability, 0)}٪`}
-          </Txt>
-          <Txt x={269} y={148} size={10} fill="#94a3b8">
-            {`ضریب رقیق‌سازی: ${fd(dil, 1)}`}
-          </Txt>
-        </>
+          {/* mini microscope */}
+          <group position={[-0.75, 0, -0.1]} scale={0.55}>
+            <mesh position={[0, 0.1, 0]} castShadow>
+              <boxGeometry args={[0.42, 0.2, 0.46]} />
+              <meshStandardMaterial color="#334155" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.55, -0.12]} rotation={[-0.4, 0, 0]}>
+              <cylinderGeometry args={[0.13, 0.15, 0.7, 16]} />
+              <meshStandardMaterial color="#475569" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.38, 0.05]}>
+              <cylinderGeometry args={[0.11, 0.11, 0.07, 16]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.4} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 0.22, 0.1]}>
+              <cylinderGeometry args={[0.15, 0.15, 0.02, 18]} />
+              <meshStandardMaterial color="#fef9c3" emissive="#fde047" emissiveIntensity={0.8} />
+            </mesh>
+          </group>
+        </group>
       );
     }
     case "bradford": {
-      const abs = v.abs ?? 0.435;
+      const abs = clamp(v.abs ?? 0.435, 0, 1);
       const dil = v.dil ?? 5;
-      const conc = Math.max(0, (abs - 0.032) / 0.00062);
-      const finalConc = conc * dil;
       return (
-        <>
-          {/* test tubes */}
-          {Array.from({ length: 7 }, (_, i) => {
-            const op = 0.12 + (i / 6) * 0.82;
-            return (
-              <g key={i}>
-                <rect x={26 + i * 22} y="32" width="14" height="62" rx="6" fill="#e2e8f0" />
-                <rect x={28 + i * 22} y={42 + (1 - op) * 30} width="10" height={52 - (1 - op) * 30} rx="5" fill="#7c3aed" opacity={0.2 + op * 0.75} />
-              </g>
-            );
-          })}
-          <Txt x={98} y={110} size={10} fill="#64748b">
-            سری استاندارد BSA
-          </Txt>
-          {/* standard curve */}
-          <rect x="198" y="28" width="140" height="118" rx="12" fill="#ffffff" stroke="#cbd5e1" />
-          <line x1="212" y1="132" x2="326" y2="132" stroke="#94a3b8" />
-          <line x1="212" y1="132" x2="212" y2="42" stroke="#94a3b8" />
-          <line x1="212" y1="128" x2="320" y2="52" stroke="#7c3aed" strokeWidth="2" />
-          <circle cx={212 + clamp(abs / 0.7, 0, 1) * 102} cy={128 - clamp(abs / 0.7, 0, 1) * 76} r="6" fill="#10b981" stroke="#065f46" strokeWidth="2" />
-          <Txt x={268} y={160} size={10} fill="#64748b">
-            {`جذب ${fd(abs, 3)}`}
-          </Txt>
-          {/* readout */}
-          <rect x="198" y="0" width="0" height="0" />
-          <Txt x={98} y={140} size={13} fill="#0f766e" bold>
-            {`غلظت: ${fd(conc, 0)} µg/mL`}
-          </Txt>
-          <Txt x={98} y={162} size={13} fill="#b45309" bold>
-            {`نهایی (×${fd(dil)}): ${fd(finalConc, 0)} µg/mL`}
-          </Txt>
-        </>
+        <group>
+          <Table />
+          {/* cuvette */}
+          <group position={[0, 0, 0.15]}>
+            <mesh position={[0, 0.3, 0]} castShadow>
+              <boxGeometry args={[0.26, 0.6, 0.26]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.25} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.18, 0]}>
+              <boxGeometry args={[0.22, 0.34, 0.22]} />
+              <meshStandardMaterial color="#7c3aed" transparent opacity={0.2 + abs * 0.7} roughness={0.2} />
+            </mesh>
+          </group>
+          {/* standard tube rack */}
+          {Array.from({ length: 6 }, (_, i) => (
+            <group key={i} position={[-0.75 + i * 0.15, 0, 0.22]}>
+              <mesh position={[0, 0.13, 0]}>
+                <cylinderGeometry args={[0.045, 0.045, 0.26, 12]} />
+                <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.4} />
+              </mesh>
+              <mesh position={[0, 0.08, 0]}>
+                <cylinderGeometry args={[0.038, 0.038, 0.15, 12]} />
+                <meshStandardMaterial color="#7c3aed" transparent opacity={0.12 + (i / 5) * 0.75} />
+              </mesh>
+            </group>
+          ))}
+          {/* spectrophotometer */}
+          <group position={[0.75, 0, -0.25]}>
+            <mesh position={[0, 0.18, 0]} castShadow>
+              <boxGeometry args={[0.56, 0.36, 0.38]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.24, 0.2]}>
+              <boxGeometry args={[0.34, 0.14, 0.02]} />
+              <meshStandardMaterial color="#1e293b" emissive="#a78bfa" emissiveIntensity={0.55} />
+            </mesh>
+            <mesh position={[0, 0.1, 0.2]}>
+              <boxGeometry args={[0.14, 0.05, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.6} />
+            </mesh>
+          </group>
+          <mesh position={[0.45, 0.008, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.3, 0.06]} />
+            <meshBasicMaterial color={`rgba(124,58,237,${0.1 + abs * dil * 0.06})`} transparent />
+          </mesh>
+        </group>
       );
     }
     case "microscope": {
-      const mag = v.mag ?? 40;
-      const light = v.light ?? 70;
-      const focus = v.focus ?? 70;
-      const blur = Math.min(9, Math.abs(focus - 70) * 0.13);
-      const cellR = 4 + (mag / 40) * 5;
-      const count = clamp(Math.round(9 - mag / 25), 2, 9);
+      const mag = clamp(v.mag ?? 40, 4, 100);
+      const light = clamp(v.light ?? 70, 0, 100) / 100;
+      const focus = clamp(v.focus ?? 70, 0, 100);
+      const blur = Math.abs(focus - 72) / 100;
+      const cellCount = clamp(Math.round(14 - mag / 10), 3, 14);
       return (
-        <>
-          <defs>
-            <filter id="lab-blur">
-              <feGaussianBlur stdDeviation={blur} />
-            </filter>
-            <clipPath id="lab-field">
-              <circle cx="112" cy="100" r="82" />
-            </clipPath>
-          </defs>
-          <circle cx="112" cy="100" r="86" fill="#0f172a" />
-          <g clipPath="url(#lab-field)">
-            <circle cx="112" cy="100" r="82" fill="#f1f5f9" opacity={0.25 + (light / 100) * 0.75} />
-            <g filter="url(#lab-blur)">
-              {Array.from({ length: count }, (_, i) => {
-                const ang = (i / count) * Math.PI * 2 + 0.4;
-                const rad = 26 + (i % 3) * 18;
-                const cx = 112 + Math.cos(ang) * rad;
-                const cy = 100 + Math.sin(ang) * rad;
-                return (
-                  <g key={i}>
-                    <circle cx={cx} cy={cy} r={cellR + 2} fill="#86efac" stroke="#16a34a" strokeWidth="1.5" />
-                    <circle cx={cx} cy={cy} r={cellR * 0.35} fill="#15803d" />
-                  </g>
-                );
-              })}
-            </g>
-          </g>
-          <rect x="222" y="48" width="118" height="104" rx="12" fill="#0f172a" />
-          <Txt x={281} y={78} size={16} fill="#34d399" bold>
-            {`بزرگ‌نمایی ${fd(10 * mag)}×`}
-          </Txt>
-          <Txt x={281} y={102} size={11} fill="#94a3b8">
-            {`عدسی شیئی: ${fd(mag)}×`}
-          </Txt>
-          <Txt x={281} y={124} size={11} fill={blur < 1.2 ? "#34d399" : "#fbbf24"} bold>
-            {blur < 1.2 ? "تصویر واضح است" : "تصویر تار است"}
-          </Txt>
-          <Txt x={281} y={142} size={10} fill="#94a3b8">
-            {`نور: ${fd(light)}٪`}
-          </Txt>
-        </>
+        <group>
+          <Table />
+          <group position={[-0.35, 0, 0]} scale={1.25}>
+            <mesh position={[0, 0.03, 0]} castShadow>
+              <boxGeometry args={[0.36, 0.07, 0.42]} />
+              <meshStandardMaterial color="#334155" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.3, -0.15]} castShadow>
+              <boxGeometry args={[0.1, 0.5, 0.14]} />
+              <meshStandardMaterial color="#334155" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.26, 0.04]}>
+              <boxGeometry args={[0.3, 0.03, 0.3]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.52, -0.01]} rotation={[-0.4, 0, 0]}>
+              <cylinderGeometry args={[0.05, 0.06, 0.38, 16]} />
+              <meshStandardMaterial color="#475569" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.7, -0.08]} rotation={[-0.4, 0, 0]}>
+              <cylinderGeometry args={[0.036, 0.04, 0.1, 14]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.37, 0.05]}>
+              <cylinderGeometry args={[0.06, 0.06, 0.08, 16]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.4} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 0.32, 0.055]}>
+              <cylinderGeometry args={[0.024, 0.018, 0.1, 12]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.5} roughness={0.3} />
+            </mesh>
+            {/* stage slide + light */}
+            <mesh position={[0, 0.295, 0.07]}>
+              <boxGeometry args={[0.2, 0.008, 0.14]} />
+              <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.75} />
+            </mesh>
+            <mesh position={[0, 0.085, 0.08]}>
+              <cylinderGeometry args={[0.08, 0.08, 0.02, 18]} />
+              <meshStandardMaterial color="#fef9c3" emissive="#fde047" emissiveIntensity={0.3 + light * 1.2} />
+            </mesh>
+            <mesh position={[0.18, 0.18, 0.02]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.045, 0.045, 0.04, 16]} />
+              <meshStandardMaterial color="#64748b" roughness={0.4} />
+            </mesh>
+          </group>
+          {/* projected field of view */}
+          <group position={[0.7, 0.62, 0.05]}>
+            <mesh rotation={[0, -0.35, 0]}>
+              <circleGeometry args={[0.42, 32]} />
+              <meshBasicMaterial color={`rgb(${Math.round(230 - light * 30)},${Math.round(245 - light * 10)},253)`} />
+            </mesh>
+            {Array.from({ length: cellCount }, (_, i) => {
+              const angle = i * 2.4;
+              const r = 0.06 + ((i * 17) % 100) / 100 * 0.28;
+              const size = clamp(0.03 + mag / 800, 0.03, 0.15);
+              return (
+                <mesh
+                  key={i}
+                  position={[Math.cos(angle) * r * Math.cos(-0.35) - 0.01, Math.sin(angle) * r + 0.62 - 0.62, 0.02 + Math.sin(angle) * r * Math.sin(0.35)]}
+                  rotation={[0, -0.35, 0]}
+                >
+                  <circleGeometry args={[size, 16]} />
+                  <meshBasicMaterial color={`rgba(16,185,129,${clamp(1 - blur, 0.15, 1)})`} transparent />
+                </mesh>
+              );
+            })}
+          </group>
+        </group>
       );
     }
     case "pipette": {
-      const vol = v.vol ?? 100;
-      const plunger = v.plunger ?? 30;
-      const bodyY = 26 + (plunger / 100) * 16;
-      const tipLevel = clamp(vol / 1000, 0.05, 1);
+      const vol = clamp(v.vol ?? 100, 1, 1000);
+      const plunger = clamp(v.plunger ?? 30, 0, 100);
+      const fill = vol / 1000;
       return (
-        <>
-          <rect x="46" y="30" width="66" height="150" rx="10" fill="#ffffff" stroke="#94a3b8" strokeWidth="2" />
-          {/* pipette */}
-          <rect x="70" y={bodyY} width="14" height="58" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
-          <rect x="67" y={bodyY - 12} width="20" height="14" rx="5" fill="#0ea5e9" />
-          <rect x="73" y={bodyY + 58} width="8" height="26" rx="3" fill="#cbd5e1" />
-          <polygon points={`68,${bodyY + 84} 86,${bodyY + 84} 80,${bodyY + 116} 74,${bodyY + 116}`} fill="#fbbf24" />
-          <rect x="75" y={bodyY + 84} width="4" height={30 * tipLevel} fill="#38bdf8" />
-          {/* tube rack */}
-          {[0, 1, 2, 3].map((i) => (
-            <g key={i}>
-              <rect x={150 + i * 44} y="74" width="26" height="84" rx="8" fill="#e2e8f0" stroke="#94a3b8" />
-              <rect x={153 + i * 44} y={120 - i * 6} width="20" height={36 + i * 6} rx="6" fill={["#38bdf8", "#22c55e", "#f97316", "#a855f7"][i]} opacity="0.75" />
-            </g>
-          ))}
-          <rect x="140" y="158" width="194" height="12" rx="4" fill="#94a3b8" />
-          <rect x="62" y={bodyY + 12} width="30" height="18" rx="4" fill="#0f172a" />
-          <Txt x={77} y={bodyY + 25} size={9} fill="#34d399" bold>
-            {fd(vol)}
-          </Txt>
-          <Txt x={236} y={34} size={13} fill="#0f766e" bold>
-            {`حجم تنظیم‌شده: ${fd(vol)} µL`}
-          </Txt>
-          <Txt x={236} y={56} size={10} fill="#64748b">
-            {plunger < 45 ? "توقف اول" : "توقف دوم (تخلیه)"}
-          </Txt>
-        </>
+        <group>
+          <Table />
+          <group position={[0, 0, 0.05]} rotation={[0, 0, -0.18]}>
+            <mesh position={[0, 0.55, 0]} castShadow>
+              <cylinderGeometry args={[0.07, 0.085, 0.5, 20]} />
+              <meshStandardMaterial color="#334155" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.84 - plunger * 0.0015, 0]}>
+              <cylinderGeometry args={[0.045, 0.045, 0.08, 14]} />
+              <meshStandardMaterial color={["#38bdf8", "#facc15", "#22c55e"][Math.floor(vol / 400)] ?? "#38bdf8"} roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.25, 0]}>
+              <coneGeometry args={[0.075, 0.2, 16]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.08, 0]}>
+              <coneGeometry args={[0.035, 0.2, 14]} />
+              <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.75} roughness={0.1} />
+            </mesh>
+            <mesh position={[0, 0.02 + fill * 0.09, 0]}>
+              <cylinderGeometry args={[0.022, 0.02, 0.04 + fill * 0.09, 12]} />
+              <meshStandardMaterial color="#38bdf8" transparent opacity={0.85} />
+            </mesh>
+          </group>
+          {/* tube rack + tip box */}
+          <group position={[0.7, 0, 0.1]}>
+            <mesh position={[0, 0.04, 0]} castShadow>
+              <boxGeometry args={[0.42, 0.08, 0.3]} />
+              <meshStandardMaterial color="#94a3b8" roughness={0.6} />
+            </mesh>
+            {Array.from({ length: 4 }, (_, i) => (
+              <group key={i} position={[-0.12 + i * 0.08, 0.09, 0]}>
+                <mesh position={[0, 0.07, 0]}>
+                  <cylinderGeometry args={[0.025, 0.025, 0.16, 12]} />
+                  <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.55} />
+                </mesh>
+                <mesh position={[0, 0.04, 0]}>
+                  <cylinderGeometry args={[0.02, 0.02, 0.07, 12]} />
+                  <meshStandardMaterial color={["#f97316", "#38bdf8", "#a855f7", "#22c55e"][i]} roughness={0.4} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+          <group position={[-0.68, 0, -0.1]}>
+            <mesh position={[0, 0.04, 0]}>
+              <boxGeometry args={[0.3, 0.08, 0.24]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+            </mesh>
+            {Array.from({ length: 8 }, (_, i) => (
+              <mesh key={i} position={[-0.1 + (i % 4) * 0.065, 0.1, i < 4 ? -0.05 : 0.05]}>
+                <coneGeometry args={[0.02, 0.08, 8]} />
+                <meshStandardMaterial color="#fbbf24" roughness={0.4} />
+              </mesh>
+            ))}
+          </group>
+        </group>
       );
     }
     case "gel": {
-      const agar = v.agar ?? 1;
-      const voltage = v.voltage ?? 100;
-      const time = v.time ?? 35;
-      const migration = clamp((voltage * time) / (100 * 45), 0.05, 1.25);
-      const ladder = [0.2, 0.32, 0.46, 0.62, 0.82];
-      const spread = 1 / agar;
+      const agar = clamp(v.agar ?? 1, 0.5, 2);
+      const voltage = clamp(v.voltage ?? 100, 5, 150);
+      const time = clamp(v.time ?? 35, 5, 90);
+      const migration = clamp((voltage / 150) * (time / 90) / (0.7 + agar * 0.35), 0.05, 1);
+      const ladder = [0.2, 0.35, 0.5, 0.65, 0.8, 0.95];
       return (
-        <>
-          <rect x="28" y="46" width="304" height="128" rx="12" fill="#e0f2fe" stroke="#94a3b8" strokeWidth="2" />
-          <rect x="42" y="62" width="276" height="98" rx="6" fill="#99f6e4" opacity="0.85" />
-          {/* wells */}
-          {Array.from({ length: 6 }, (_, i) => (
-            <rect key={i} x={56 + i * 42} y="64" width="24" height="8" rx="2" fill="#0f766e" opacity="0.7" />
-          ))}
-          {/* ladder */}
-          {ladder.map((m, i) => {
-            const y = 78 + clamp(m * migration * spread * 60, 0, 78);
-            return <rect key={i} x="60" y={y} width="16" height="4" rx="2" fill="#0f172a" />;
-          })}
-          {/* samples */}
-          {[1, 2, 3, 4, 5].map((lane) => {
-            const base = lane === 1 ? 0.55 : lane === 2 ? 0.4 : lane === 3 ? 0.72 : lane === 4 ? 0.3 : 0.6;
-            const y = 78 + clamp(base * migration * spread * 60, 0, 78);
-            return (
-              <g key={lane}>
-                <rect x={56 + lane * 42} y={y} width="24" height="5" rx="2.5" fill="#7c3aed" opacity={0.85 - lane * 0.08} />
-                {lane % 2 === 1 && (
-                  <rect x={56 + lane * 42} y={y + 12} width="24" height="4" rx="2" fill="#7c3aed" opacity="0.55" />
-                )}
-              </g>
-            );
-          })}
-          <Txt x={26} y={24} size={11} fill="#0f766e" bold anchor="start">
-            {`ژل ${fd(agar, 1)}٪ · ${fd(voltage)} ولت · ${fd(time)} دقیقه`}
-          </Txt>
-          <Txt x={334} y={24} size={10} fill="#64748b" anchor="end">
-            {`حرکت باندها: ${fd(clamp(migration, 0, 1) * 100)}٪`}
-          </Txt>
-        </>
+        <group>
+          <Table />
+          <group position={[0, 0, 0.05]}>
+            <mesh position={[0, 0.1, 0]} castShadow>
+              <boxGeometry args={[1.5, 0.16, 0.86]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.09, 0]}>
+              <boxGeometry args={[1.4, 0.09, 0.76]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.42} />
+            </mesh>
+            <mesh position={[0, 0.1, 0]}>
+              <boxGeometry args={[1.28, 0.04, 0.64]} />
+              <meshStandardMaterial color="#99f6e4" transparent opacity={0.8} roughness={0.2} />
+            </mesh>
+            {Array.from({ length: 6 }, (_, i) => (
+              <mesh key={i} position={[-0.5 + i * 0.2, 0.125, -0.25]}>
+                <boxGeometry args={[0.12, 0.01, 0.06]} />
+                <meshStandardMaterial color="#0f766e" transparent opacity={0.7} />
+              </mesh>
+            ))}
+            {/* ladder lane */}
+            {ladder.map((m, i) => (
+              <mesh key={i} position={[-0.5, 0.13, -0.18 + clamp(m * migration * 0.42, 0, 0.42)]}>
+                <boxGeometry args={[0.09, 0.01, 0.03]} />
+                <meshStandardMaterial color="#1e293b" />
+              </mesh>
+            ))}
+            {/* sample lanes */}
+            {[1, 2, 3, 4, 5].map((lane) => {
+              const base = lane === 1 ? 0.55 : lane === 2 ? 0.4 : lane === 3 ? 0.72 : lane === 4 ? 0.3 : 0.6;
+              return (
+                <group key={lane} position={[-0.5 + lane * 0.2, 0.132, 0]}>
+                  <mesh position={[0, 0, -0.18 + clamp(base * migration * 0.42, 0, 0.42)]}>
+                    <boxGeometry args={[0.1, 0.01, 0.035]} />
+                    <meshStandardMaterial color="#7c3aed" emissive="#7c3aed" emissiveIntensity={0.3} />
+                  </mesh>
+                  {lane % 2 === 1 && (
+                    <mesh position={[0, 0, -0.18 + clamp(base * migration * 0.42, 0, 0.42) + 0.08]}>
+                      <boxGeometry args={[0.1, 0.01, 0.025]} />
+                      <meshStandardMaterial color="#7c3aed" transparent opacity={0.6} />
+                    </mesh>
+                  )}
+                </group>
+              );
+            })}
+            {[-0.72, 0.72].map((x) => (
+              <mesh key={x} position={[x, 0.22, -0.3]}>
+                <cylinderGeometry args={[0.015, 0.015, 0.22, 8]} />
+                <meshStandardMaterial color={x < 0 ? "#1f2937" : "#dc2626"} roughness={0.4} />
+              </mesh>
+            ))}
+            {/* power supply */}
+            <group position={[0, 0, -0.62]}>
+              <mesh position={[0, 0.13, 0]} castShadow>
+                <boxGeometry args={[0.6, 0.26, 0.22]} />
+                <meshStandardMaterial color="#334155" roughness={0.45} />
+              </mesh>
+              <mesh position={[-0.12, 0.16, 0.116]}>
+                <boxGeometry args={[0.24, 0.1, 0.02]} />
+                <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.7} />
+              </mesh>
+              <mesh position={[0.16, 0.13, 0.116]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.03, 0.03, 0.03, 12]} />
+                <meshStandardMaterial color="#ef4444" roughness={0.4} />
+              </mesh>
+            </group>
+          </group>
+        </group>
       );
     }
+    case "protein-assay": {
+      const abs = clamp(v.abs ?? 0.42, 0, 1);
+      const dil = v.dil ?? 5;
+      return (
+        <group>
+          <Table />
+          {/* microplate */}
+          <group position={[0, 0, 0.22]}>
+            <mesh position={[0, 0.04, 0]} castShadow>
+              <boxGeometry args={[1.15, 0.08, 0.72]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+            </mesh>
+            {Array.from({ length: 8 }, (_, col) =>
+              Array.from({ length: 5 }, (_, row) => {
+                const shade = clamp((abs * (col + 1)) / 8 + (row % 2) * 0.05, 0.05, 0.95);
+                return (
+                  <mesh key={`${col}-${row}`} position={[-0.47 + col * 0.134, 0.086, -0.26 + row * 0.13]}>
+                    <cylinderGeometry args={[0.05, 0.05, 0.02, 16]} />
+                    <meshStandardMaterial color="#7c3aed" transparent opacity={shade} roughness={0.25} />
+                  </mesh>
+                );
+              }),
+            )}
+          </group>
+          {/* plate reader */}
+          <group position={[-0.65, 0, -0.25]}>
+            <mesh position={[0, 0.2, 0]} castShadow>
+              <boxGeometry args={[0.6, 0.4, 0.46]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.27, 0.24]}>
+              <boxGeometry args={[0.38, 0.16, 0.02]} />
+              <meshStandardMaterial color="#1e293b" emissive="#a78bfa" emissiveIntensity={0.6} />
+            </mesh>
+            <mesh position={[0, 0.12, 0.24]}>
+              <boxGeometry args={[0.16, 0.05, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.7} />
+            </mesh>
+          </group>
+          {/* multi-channel pipette */}
+          <group position={[0.7, 0, -0.1]} rotation={[0, 0, -0.3]}>
+            <mesh position={[0, 0.3, 0]}>
+              <boxGeometry args={[0.12, 0.42, 0.1]} />
+              <meshStandardMaterial color="#334155" roughness={0.4} />
+            </mesh>
+            {[-0.15, -0.075, 0, 0.075, 0.15].map((z) => (
+              <mesh key={z} position={[0, 0.02, z]}>
+                <coneGeometry args={[0.024, 0.14, 8]} />
+                <meshStandardMaterial color="#fbbf24" roughness={0.4} />
+              </mesh>
+            ))}
+          </group>
+          <mesh position={[0.15, 0.006, 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.7, 0.08]} />
+            <meshBasicMaterial color={`rgba(124,58,237,${clamp(abs * dil * 0.12, 0.08, 0.8)})`} transparent />
+          </mesh>
+        </group>
+      );
+    }
+    case "sds-page": {
+      const acryl = clamp(v.acryl ?? 12, 8, 15);
+      const voltage = clamp(v.voltage ?? 120, 40, 200);
+      const time = clamp(v.time ?? 60, 10, 120);
+      const migration = clamp((voltage / 200) * (time / 120) * (14 / acryl), 0.04, 1);
+      const bandYs = [0.25, 0.42, 0.58, 0.74, 0.88];
+      return (
+        <group>
+          <Table />
+          <group position={[0, 0, 0.1]}>
+            {/* buffer tank */}
+            <mesh position={[0, 0.14, 0]} castShadow>
+              <boxGeometry args={[0.92, 0.28, 0.42]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.26} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.12, 0]}>
+              <boxGeometry args={[0.84, 0.16, 0.36]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.4} />
+            </mesh>
+            {/* glass plates + gel */}
+            <mesh position={[0, 0.64, -0.07]}>
+              <boxGeometry args={[0.72, 0.82, 0.03]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.64, 0.07]}>
+              <boxGeometry args={[0.72, 0.82, 0.03]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.64, 0]}>
+              <boxGeometry args={[0.62, 0.72, 0.05]} />
+              <meshStandardMaterial color="#99f6e4" transparent opacity={0.75} roughness={0.2} />
+            </mesh>
+            {/* wells */}
+            {Array.from({ length: 6 }, (_, i) => (
+              <mesh key={i} position={[-0.25 + i * 0.1, 0.965, 0]}>
+                <boxGeometry args={[0.055, 0.02, 0.06]} />
+                <meshStandardMaterial color="#0f766e" transparent opacity={0.75} />
+              </mesh>
+            ))}
+            {/* ladder + sample bands */}
+            {[-0.25, -0.15, 0.05, 0.15, 0.25].map((x, lane) =>
+              bandYs.map((y, i) => {
+                if (lane !== 0 && (lane + i) % 3 !== 0) return null;
+                const pos = 0.92 - clamp((y - 0.25) * migration * 1.15, 0, 0.62);
+                return (
+                  <mesh key={`${lane}-${i}`} position={[x, pos, 0.01]}>
+                    <boxGeometry args={[0.075, 0.028, 0.012]} />
+                    <meshStandardMaterial color={lane === 0 ? "#1d4ed8" : "#7c3aed"} emissive="#7c3aed" emissiveIntensity={0.25} />
+                  </mesh>
+                );
+              }),
+            )}
+            {/* electrodes */}
+            {[-0.38, 0.38].map((x) => (
+              <mesh key={x} position={[x, 0.7, -0.17]}>
+                <cylinderGeometry args={[0.02, 0.02, 0.94, 10]} />
+                <meshStandardMaterial color={x < 0 ? "#1f2937" : "#dc2626"} roughness={0.4} />
+              </mesh>
+            ))}
+            {/* power supply */}
+            <group position={[0, 0, -0.48]}>
+              <mesh position={[0, 0.15, 0]} castShadow>
+                <boxGeometry args={[0.7, 0.3, 0.26]} />
+                <meshStandardMaterial color="#334155" roughness={0.45} />
+              </mesh>
+              <mesh position={[-0.14, 0.19, 0.136]}>
+                <boxGeometry args={[0.28, 0.12, 0.02]} />
+                <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.7} />
+              </mesh>
+              {[0.18, 0.24].map((x, i) => (
+                <mesh key={x} position={[x, 0.15, 0.136]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.035, 0.035, 0.035, 12]} />
+                  <meshStandardMaterial color={i === 0 ? "#ef4444" : "#1f2937"} roughness={0.4} />
+                </mesh>
+              ))}
+            </group>
+          </group>
+        </group>
+      );
+    }
+    case "western-blot": {
+      const transfer = clamp(v.transfer ?? 60, 15, 120);
+      const ab = clamp(v.ab ?? 5, 1, 10);
+      const bandOpacity = clamp(transfer / 120, 0.2, 1);
+      const bg = clamp((ab - 5) / 10, 0, 0.5);
+      return (
+        <group>
+          <Table />
+          {/* transfer tank */}
+          <group position={[0, 0, 0.05]}>
+            <mesh position={[0, 0.11, 0]} castShadow>
+              <boxGeometry args={[1.2, 0.22, 0.74]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.26} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.09, 0]}>
+              <boxGeometry args={[1.1, 0.12, 0.64]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.42} />
+            </mesh>
+            {/* cassette + membrane */}
+            <mesh position={[0, 0.19, 0]}>
+              <boxGeometry args={[0.86, 0.04, 0.52]} />
+              <meshStandardMaterial color="#64748b" roughness={0.4} metalness={0.25} />
+            </mesh>
+            <mesh position={[0, 0.215, 0]}>
+              <boxGeometry args={[0.74, 0.012, 0.42]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+            </mesh>
+            {/* ladder + target bands on the membrane */}
+            {[-0.26, -0.15, -0.04, 0.08, 0.2, 0.3].map((x, i) => (
+              <mesh key={i} position={[x, 0.224, -0.05 + (i % 3) * 0.05]}>
+                <boxGeometry args={[0.075, 0.006, 0.03]} />
+                <meshStandardMaterial
+                  color="#0f172a"
+                  transparent
+                  opacity={i === 3 ? bandOpacity : bandOpacity * 0.45}
+                  emissive="#22d3ee"
+                  emissiveIntensity={i === 3 ? 0.5 * bandOpacity : 0.15}
+                />
+              </mesh>
+            ))}
+            {bg > 0.05 && (
+              <mesh position={[0, 0.222, 0]}>
+                <boxGeometry args={[0.74, 0.004, 0.42]} />
+                <meshBasicMaterial color="#94a3b8" transparent opacity={bg} />
+              </mesh>
+            )}
+            {/* electrodes */}
+            {[-0.47, 0.47].map((x) => (
+              <mesh key={x} position={[x, 0.24, -0.24]}>
+                <cylinderGeometry args={[0.018, 0.018, 0.3, 8]} />
+                <meshStandardMaterial color={x < 0 ? "#1f2937" : "#dc2626"} roughness={0.4} />
+              </mesh>
+            ))}
+          </group>
+          {/* antibody bottles */}
+          {[-0.7, -0.52].map((x, i) => (
+            <group key={x} position={[x, 0, 0.28]}>
+              <mesh position={[0, 0.15, 0]} castShadow>
+                <cylinderGeometry args={[0.075, 0.085, 0.3, 16]} />
+                <meshStandardMaterial color={i === 0 ? "#7c3aed" : "#0ea5e9"} roughness={0.35} />
+              </mesh>
+              <mesh position={[0, 0.34, 0]}>
+                <cylinderGeometry args={[0.035, 0.045, 0.1, 12]} />
+                <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+              </mesh>
+            </group>
+          ))}
+          {/* ECL box */}
+          <group position={[0.7, 0, 0.28]}>
+            <mesh position={[0, 0.12, 0]} castShadow>
+              <boxGeometry args={[0.26, 0.24, 0.22]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.17, 0.116]}>
+              <boxGeometry args={[0.16, 0.07, 0.015]} />
+              <meshStandardMaterial color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.8} />
+            </mesh>
+          </group>
+        </group>
+      );
+    }
+    case "colony-count": {
+      const dil = clamp(v.dil ?? 5, 1, 6);
+      const n = clamp(v.n ?? 45, 0, 120);
+      const shown = clamp(Math.round(n * (dil >= 5 ? 1 : dil / 5)), 0, 90);
+      return (
+        <group>
+          <Table />
+          {/* petri dish */}
+          <group position={[0.1, 0, 0.15]}>
+            <mesh position={[0, 0.06, 0]} castShadow>
+              <cylinderGeometry args={[0.48, 0.48, 0.12, 36]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.3} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.03, 0]}>
+              <cylinderGeometry args={[0.45, 0.45, 0.06, 32]} />
+              <meshStandardMaterial color="#f59e0b" roughness={0.55} transparent opacity={0.85} />
+            </mesh>
+            {Array.from({ length: shown }, (_, i) => {
+              const angle = i * 2.399963;
+              const rr = 0.05 + (((i * 37) % 100) / 100) * 0.36;
+              return (
+                <mesh key={i} position={[Math.cos(angle) * rr, 0.072, Math.sin(angle) * rr]}>
+                  <sphereGeometry args={[0.022 + (i % 3) * 0.006, 10, 10]} />
+                  <meshStandardMaterial color={i % 5 === 0 ? "#fef08a" : "#f8fafc"} roughness={0.5} />
+                </mesh>
+              );
+            })}
+            <mesh position={[0, 0.125, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.48, 0.02, 10, 36]} />
+              <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.6} roughness={0.05} />
+            </mesh>
+          </group>
+          {/* colony counter */}
+          <group position={[-0.72, 0, -0.15]}>
+            <mesh position={[0, 0.16, 0]} castShadow>
+              <boxGeometry args={[0.5, 0.32, 0.5]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.34, 0]}>
+              <boxGeometry args={[0.42, 0.03, 0.42]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 0.358, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.16, 28]} />
+              <meshStandardMaterial color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.65} />
+            </mesh>
+            <mesh position={[0, 0.2, 0.256]}>
+              <boxGeometry args={[0.2, 0.08, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.7} />
+            </mesh>
+          </group>
+          {/* dilution tubes */}
+          {Array.from({ length: 6 }, (_, i) => {
+            const active = i + 1 === Math.round(dil);
+            return (
+              <group key={i} position={[0.62 + i * 0.01, 0, 0.48 - i * 0.075]}>
+                <mesh position={[0, 0.13, 0]}>
+                  <cylinderGeometry args={[0.04, 0.04, 0.26, 12]} />
+                  <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.5} />
+                </mesh>
+                <mesh position={[0, 0.09, 0]}>
+                  <cylinderGeometry args={[0.033, 0.033, 0.17, 12]} />
+                  <meshStandardMaterial color={active ? "#34d399" : "#38bdf8"} transparent opacity={0.8} emissive={active ? "#34d399" : "#000000"} emissiveIntensity={active ? 0.4 : 0} />
+                </mesh>
+              </group>
+            );
+          })}
+        </group>
+      );
+    }
+    case "fermentation": {
+      const temp = clamp(v.temp ?? 37, 20, 45);
+      const ph = clamp(v.ph ?? 7, 4, 9);
+      const rpm = clamp(v.rpm ?? 600, 100, 1200);
+      const broth = hslForPh(ph);
+      const goodTemp = temp >= 35 && temp <= 39;
+      return (
+        <group>
+          <Table />
+          <group position={[-0.15, 0, 0.05]}>
+            <mesh position={[0, 0.62, 0]} castShadow>
+              <cylinderGeometry args={[0.42, 0.42, 1.16, 32, 1, true]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.26} roughness={0.05} side={THREE.DoubleSide} />
+            </mesh>
+            <mesh position={[0, 0.5, 0]}>
+              <cylinderGeometry args={[0.39, 0.39, 0.84, 28]} />
+              <meshStandardMaterial color={broth} transparent opacity={0.78} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 1.24, 0]} castShadow>
+              <cylinderGeometry args={[0.46, 0.46, 0.09, 28]} />
+              <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.45} />
+            </mesh>
+            <mesh position={[0, 1.4, 0]}>
+              <cylinderGeometry args={[0.16, 0.18, 0.26, 18]} />
+              <meshStandardMaterial color="#334155" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 1.58, 0]}>
+              <boxGeometry args={[0.44, 0.1, 0.28]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 1.58, 0.146]}>
+              <boxGeometry args={[0.26, 0.06, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive={goodTemp ? "#34d399" : "#f59e0b"} emissiveIntensity={0.9} />
+            </mesh>
+            {/* impeller */}
+            <Spinner speed={(rpm / 1200) * 9} position={[0, 0.55, 0]}>
+              <mesh>
+                <cylinderGeometry args={[0.025, 0.025, 1.0, 10]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.6} roughness={0.25} />
+              </mesh>
+              {[0, Math.PI / 2].map((a) => (
+                <mesh key={a} rotation={[0, a, Math.PI / 2]} position={[0, -0.32, 0]}>
+                  <boxGeometry args={[0.03, 0.5, 0.08]} />
+                  <meshStandardMaterial color="#94a3b8" metalness={0.5} roughness={0.3} />
+                </mesh>
+              ))}
+            </Spinner>
+            <Bubbles active={rpm > 200} />
+          </group>
+          {/* control panel */}
+          <group position={[0.68, 0, 0.1]}>
+            <mesh position={[0, 0.32, 0]} castShadow>
+              <boxGeometry args={[0.36, 0.64, 0.34]} />
+              <meshStandardMaterial color="#334155" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.44, 0.176]}>
+              <boxGeometry args={[0.26, 0.18, 0.02]} />
+              <meshStandardMaterial color="#0f172a" emissive={goodTemp ? "#22d3ee" : "#f59e0b"} emissiveIntensity={0.8} />
+            </mesh>
+            {[0.3, 0.22].map((y, i) => (
+              <mesh key={y} position={[0, y, 0.176]}>
+                <boxGeometry args={[0.22, 0.05, 0.02]} />
+                <meshStandardMaterial color="#0f172a" emissive={i === 0 ? "#fbbf24" : "#34d399"} emissiveIntensity={0.7} />
+              </mesh>
+            ))}
+            <mesh position={[0.19, 0.46, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.07, 0.07, 0.04, 18]} />
+              <meshStandardMaterial color="#ef4444" roughness={0.4} />
+            </mesh>
+          </group>
+          <Bottles colors={["#0ea5e9", "#22c55e", "#f59e0b"]} x={-0.85} />
+        </group>
+      );
+    }
+    default:
+      return <Table />;
   }
 }
 
@@ -610,8 +1260,7 @@ export function InteractiveSteps({ id }: { id: StationId }) {
 
   const step = steps[stepIdx];
 
-  const setValue = (key: string, value: number) =>
-    setValues((prev) => ({ ...prev, [key]: value }));
+  const setValue = (key: string, value: number) => setValues((prev) => ({ ...prev, [key]: value }));
 
   const go = (idx: number) => {
     const next = clamp(idx, 0, steps.length - 1);
@@ -629,8 +1278,8 @@ export function InteractiveSteps({ id }: { id: StationId }) {
     <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-slate-700">
-          <SlidersHorizontal className="size-3.5 text-emerald-600" />
-          مراحل تصویری و قابل تنظیم آزمایش
+          <Move3d className="size-3.5 text-emerald-600" />
+          مراحل سه‌بعدی و قابل تنظیم آزمایش
         </p>
         <button
           type="button"
@@ -666,9 +1315,31 @@ export function InteractiveSteps({ id }: { id: StationId }) {
         ))}
       </div>
 
-      {/* interactive illustration */}
-      <div className="mt-2.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <Scene id={id} v={values} />
+      {/* interactive 3D illustration */}
+      <div className="relative mt-2.5 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-sky-50 to-emerald-50 shadow-sm">
+        <div className="h-[240px] w-full touch-none" dir="ltr">
+          <Canvas shadows dpr={[1, 1.6]} camera={{ fov: 38, position: [0, 1.8, 3.5], near: 0.1, far: 30 }}>
+            <hemisphereLight args={["#ffffff", "#cbd5e1", 1.1]} />
+            <ambientLight intensity={0.35} />
+            <directionalLight position={[3, 5, 4]} intensity={1.25} castShadow shadow-mapSize={[512, 512]} />
+            <StepScene id={id} v={values} />
+            <OrbitControls
+              enablePan={false}
+              enableZoom={false}
+              autoRotate
+              autoRotateSpeed={0.9}
+              minPolarAngle={0.7}
+              maxPolarAngle={1.45}
+              target={[0, 0.5, 0]}
+            />
+          </Canvas>
+        </div>
+        <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-slate-900/70 px-2 py-1 text-[9.5px] font-bold text-white backdrop-blur">
+          برای چرخش، صحنه را بکش
+        </span>
+        <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-white/85 px-2 py-1 text-[9.5px] font-bold text-emerald-700 shadow-sm">
+          نمای سه‌بعدی
+        </span>
       </div>
 
       <div className="mt-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2">

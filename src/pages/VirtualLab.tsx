@@ -129,6 +129,8 @@ import { VirtualMicroscopeTool } from "@/components/lab/VirtualMicroscope";
 
 import Lab3D from "@/components/lab/three-d-lab/Lab3D";
 import { LabErrorBoundary } from "@/components/lab/three-d-lab/LabErrorBoundary";
+import { useLabStore, type RoomId as Lab3DRoomId, type StationId as Lab3DStationId } from "@/lib/virtual-lab-3d/lab-store";
+import { ROOM_BY_ID as LAB3D_ROOM_BY_ID } from "@/components/lab/three-d-lab/rooms";
 import { SdsPageTool, WesternBlotTool, ProteinAssayTool } from "@/components/lab/ProteinLabTools";
 import { FermentationTool } from "@/components/lab/FermentationTools";
 import { ColonyCountTool } from "@/components/lab/ColonyCountTool";
@@ -173,6 +175,16 @@ interface ToolDef {
   /** What comes out of it. */
   outputs: string[];
 }
+
+/** Lab-bench tools whose training now also lives in the 3D lab. */
+const TOOL_3D_MAP: Record<string, { room: Lab3DRoomId; station: Lab3DStationId }> = {
+  "sds-page": { room: "molecular", station: "sds-page" },
+  "western-blot": { room: "molecular", station: "western-blot" },
+  "protein-assay": { room: "chemistry", station: "protein-assay" },
+  "fermentation": { room: "microbiology", station: "fermentation" },
+  "colony-count": { room: "microbiology", station: "colony-count" },
+  "virtual-microscope": { room: "microbiology", station: "microscope" },
+};
 
 const TOOLS: ToolDef[] = [
   {
@@ -893,7 +905,21 @@ export default function VirtualLab() {
   const select = useCallback((id: ViewId) => {
     setView(id);
     setRailOpen(false);
+    if (id !== "lab3d") useLabStore.getState().setPanelId(null);
   }, []);
+
+  const setLab3DRoom = useLabStore((s) => s.setRoom);
+  const setLab3DPanel = useLabStore((s) => s.setPanelId);
+  const open3DTool = useCallback(
+    (toolId: string) => {
+      const target = TOOL_3D_MAP[toolId];
+      if (!target) return;
+      setLab3DRoom(target.room);
+      setLab3DPanel(target.station);
+      select("lab3d");
+    },
+    [select, setLab3DRoom, setLab3DPanel],
+  );
 
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [choice, setChoice] = useState<number | null>(null);
@@ -1919,8 +1945,10 @@ export default function VirtualLab() {
                   <div className="mb-3">
                     <h2 className="text-[19px] font-extrabold tracking-tight text-slate-900">آزمایشگاه سه‌بعدی</h2>
                     <p className="mt-1 text-[12px] text-slate-500">
-                      داخل آزمایشگاه سه‌بعدی راه برو، پشت هر تجهیزات بایست و آزمایش را با دست خودت انجام بده —
-                      کالیبراسیون pH، ساخت سالین، PCR، سانتریفیوژ، شمارش سلول، برادفورد، میکروسکوپ، میکروپیپت و الکتروفورز ژل.
+                      سه اتاق سه‌بعدی با نمونه‌ها و تجهیزات کامل: راه برو، پشت هر دستگاه بایست و آزمایش را با دست خودت انجام بده —
+                      کالیبراسیون pH، سالین، پیپت، برادفورد، سنجش BCA، PCR، سانتریفیوژ، ژل آگارز، SDS-PAGE، وسترن بلات،
+                      شمارش سلول، شمارش کلنی، میکروسکوپ و فرمانتاسیون در بیوراکتور. آموزش مرحله‌به‌مرحلهٔ همهٔ این تکنیک‌ها
+                      به‌صورت سه‌بعدی و قابل چرخش و تنظیم است.
                     </p>
                   </div>
                   <LabErrorBoundary>
@@ -2631,15 +2659,27 @@ export default function VirtualLab() {
                           <p className="mt-1 text-[12.5px] text-slate-500">{currentTool.description}</p>
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => assistantRef.current?.open()}
-                        className="h-9 gap-1.5 rounded-xl border-emerald-900/10 bg-white text-[12px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
-                      >
-                        <Sparkles className="size-3.5 text-emerald-600" />
-                        پرسش از دستیار
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {TOOL_3D_MAP[currentTool.id] && (
+                          <Button
+                            size="sm"
+                            onClick={() => open3DTool(currentTool.id)}
+                            className="h-9 gap-1.5 rounded-xl bg-emerald-700 text-[12px] font-semibold text-white hover:bg-emerald-800"
+                          >
+                            <Boxes className="size-3.5" />
+                            آموزش سه‌بعدی در {LAB3D_ROOM_BY_ID[TOOL_3D_MAP[currentTool.id].room].short}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => assistantRef.current?.open()}
+                          className="h-9 gap-1.5 rounded-xl border-emerald-900/10 bg-white text-[12px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+                        >
+                          <Sparkles className="size-3.5 text-emerald-600" />
+                          پرسش از دستیار
+                        </Button>
+                      </div>
                     </div>
 
                     {/* Specialist brief: how to run it */}
@@ -2774,6 +2814,22 @@ export default function VirtualLab() {
                           این ابزار داده‌ی عددی یا تصویری می‌گیرد، نه توالی متنی — پس نمونهٔ آمادهٔ
                           متنی ندارد. دادهٔ خودتان را وارد کنید تا نتیجه واقعی و قابل استناد باشد.
                         </p>
+                      )}
+
+                      {TOOL_3D_MAP[currentTool.id] && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2.5">
+                          <p className="text-[11.5px] font-semibold leading-5 text-emerald-800">
+                            آموزش این تکنیک به آزمایشگاه سه‌بعدی منتقل شده است؛ می‌توانی مرحله‌به‌مرحله و سه‌بعدی تمرین کنی.
+                          </p>
+                          <Button
+                            size="sm"
+                            onClick={() => open3DTool(currentTool.id)}
+                            className="h-8 gap-1.5 rounded-lg bg-emerald-700 text-[11.5px] font-bold text-white hover:bg-emerald-800"
+                          >
+                            <Boxes className="size-3.5" />
+                            ورود به آموزش سه‌بعدی
+                          </Button>
+                        </div>
                       )}
 
                       <div className="mt-4 flex flex-wrap gap-2">

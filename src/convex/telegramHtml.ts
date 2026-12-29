@@ -5,6 +5,48 @@ export function escapeTelegramHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/**
+ * Turns AI output into clean Persian plain text for Telegram:
+ *   • removes HTML tags (<b>, <i>, <code>, …) and markdown syntax
+ *   • removes Arabic diacritics (harakat) while keeping ZWNJ (نیم‌فاصله)
+ *   • removes Latin/English letters
+ * Telegrams HTML parse mode is applied later with escapeTelegramHtml. */
+export function plainPersianText(input: string): string {
+  let t = input ?? "";
+  // fenced code blocks → plain text
+  t = t.replace(/```[a-zA-Z0-9-]*\n?/g, "").replace(/```/g, "");
+  // HTML tags
+  t = t.replace(/<br\s*\/?>/gi, "\n");
+  t = t.replace(/<\/?[a-zA-Z][^>]*>/g, "");
+  // common entities
+  t = t
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;/g, "'");
+  // markdown
+  t = t.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/__([^_]+)__/g, "$1");
+  t = t.replace(/`([^`]+)`/g, "$1");
+  t = t.replace(/^\s{0,3}#{1,6}\s+/gm, "");
+  t = t.replace(/^\s*[-*+]\s+/gm, "• ");
+  t = t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  // harakat (diacritics); ZWNJ \u200c stays untouched
+  t = t.replace(/[\u064B-\u065F\u0670]/g, "");
+  // Latin letters
+  t = t.replace(/[A-Za-z]+/g, "");
+  // leftover markdown punctuation
+  t = t.replace(/[*_`~#]/g, "");
+  // tidy spacing
+  t = t
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ +([،.!?؛:])/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return t;
+}
+
 function inline(s: string): string {
   let t = escapeTelegramHtml(s);
   // inline code
