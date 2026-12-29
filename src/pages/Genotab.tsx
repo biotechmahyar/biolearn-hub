@@ -13,11 +13,13 @@ import {
   GraduationCap,
   Loader2,
   Lock,
+  Palette,
   Play,
   Sparkles,
   Star,
   Target,
   Trophy,
+  X,
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +28,7 @@ import { LessonPlayer } from "@/components/genotab/LessonPlayer";
 import { ExamPlayer } from "@/components/genotab/ExamPlayer";
 import { BadgeStrip, BadgesScreen, LeaderboardPreview, LeaderboardScreen, ProgressChart, ReviewPanel } from "@/components/genotab/GenotabPanels";
 import { BottomNav, Confetti, Progress, TopicTile, type GenotabScreen } from "@/components/genotab/ui";
+import { GENOTAB_THEMES, useGenotabTheme } from "@/lib/genotabTheme";
 
 type Route =
   | { kind: "screen"; screen: GenotabScreen }
@@ -62,10 +65,22 @@ const OFFSETS = [0, 46, 66, 40, -6, -46, -66, -40, 6, 44];
 function GlowBackdrop() {
   return (
     <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-[#071612] via-[#06110f] to-[#040c0a]" />
-      <div className="absolute -top-40 right-1/4 size-[540px] rounded-full bg-emerald-500/20 blur-[150px]" />
-      <div className="absolute -bottom-44 -left-24 size-[480px] rounded-full bg-amber-500/[0.13] blur-[150px]" />
-      <div className="absolute left-1/2 top-1/3 size-[420px] -translate-x-1/2 rounded-full bg-teal-400/10 blur-[150px]" />
+      <div
+        className="absolute inset-0"
+        style={{ background: "linear-gradient(to bottom, var(--gt-bg), var(--gt-bg2))" }}
+      />
+      <div
+        className="absolute -top-40 right-1/4 size-[540px] rounded-full blur-[150px]"
+        style={{ backgroundColor: "var(--gt-glow1)" }}
+      />
+      <div
+        className="absolute -bottom-44 -left-24 size-[480px] rounded-full blur-[150px]"
+        style={{ backgroundColor: "var(--gt-glow2)" }}
+      />
+      <div
+        className="absolute left-1/2 top-1/3 size-[420px] -translate-x-1/2 rounded-full blur-[150px]"
+        style={{ backgroundColor: "var(--gt-glow3)" }}
+      />
       <div
         className="absolute inset-0 opacity-[0.055]"
         style={{
@@ -82,7 +97,7 @@ function LoadingShell({ embedded, label }: { embedded?: boolean; label: string }
   return (
     <div
       className={cn(
-        "gt-app dark relative isolate flex flex-col items-center justify-center gap-3 overflow-hidden bg-[#06110f] px-4 text-center text-white",
+        "gt-app dark relative isolate flex flex-col items-center justify-center gap-3 overflow-hidden bg-[var(--gt-bg)] px-4 text-center text-white",
         embedded ? "h-full min-h-[320px] rounded-3xl border border-white/10" : "min-h-dvh",
       )}
     >
@@ -99,6 +114,9 @@ function LoadingShell({ embedded, label }: { embedded?: boolean; label: string }
 
 export default function GenotabPage({ embedded = false, onExit }: { embedded?: boolean; onExit?: () => void } = {}) {
   const [route, setRoute] = useState<Route>({ kind: "screen", screen: "home" });
+  const theme = useGenotabTheme((s) => s.theme);
+  const setTheme = useGenotabTheme((s) => s.setTheme);
+  const [themeOpen, setThemeOpen] = useState(false);
   const [courseSlug, setCourseSlug] = useState<string>(() => {
     try {
       return localStorage.getItem("genotab-course") || "cell-biology-intro";
@@ -127,10 +145,10 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
   };
 
   if (route.kind === "lesson") {
-    return <LessonPlayer key={route.id} lessonId={route.id} onExit={() => go("path")} onOpenLesson={openLesson} />;
+    return <LessonPlayer key={route.id} lessonId={route.id} embedded={embedded} onExit={() => go("path")} onOpenLesson={openLesson} />;
   }
   if (route.kind === "exam") {
-    return <ExamPlayer kind={route.examKind} chapterId={route.chapterId} courseSlug={route.courseSlug} onExit={() => go("path")} />;
+    return <ExamPlayer kind={route.examKind} chapterId={route.chapterId} courseSlug={route.courseSlug} embedded={embedded} onExit={() => go("path")} />;
   }
 
   if (home === undefined) {
@@ -157,7 +175,7 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
   return (
     <div
       className={cn(
-        "gt-app dark relative isolate flex flex-col overflow-hidden bg-[#06110f] text-white",
+        "gt-app dark relative isolate flex flex-col overflow-hidden bg-[var(--gt-bg)] text-white",
         embedded ? "h-full min-h-0" : "h-dvh",
       )}
       dir="rtl"
@@ -165,7 +183,7 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
       <GlowBackdrop />
 
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
-      <header className="relative z-30 flex shrink-0 items-center gap-2 border-b border-white/[0.07] bg-[#061310]/80 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+      <header className="relative z-30 flex shrink-0 items-center gap-2 border-b border-white/[0.07] bg-[var(--gt-header)] px-3 py-2.5 backdrop-blur-xl sm:px-5">
         {screen !== "home" ? (
           <button
             type="button"
@@ -215,6 +233,15 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setThemeOpen(true)}
+            title="تنظیمات تم"
+            aria-label="تنظیمات تم"
+            className="inline-flex size-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-white/70 transition-colors hover:bg-white/10 hover:text-amber-200"
+          >
+            <Palette className="size-3.5" />
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-black text-amber-200">
             <Zap className="size-3.5 fill-amber-300 text-amber-300" />
             {faNum(stats.totalXp)}
@@ -703,6 +730,61 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
       </main>
 
       <BottomNav active={screen} onNavigate={go} onResume={resume} resumeDisabled={!nextLessonId} />
+
+      {themeOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center"
+          onClick={() => setThemeOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-[28px] border border-white/10 bg-[var(--gt-panel)] p-5 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-2 text-[13px] font-black">
+                <Palette className="size-4 text-amber-300" />
+                تنظیمات تم ژن‌آموز
+              </p>
+              <button
+                type="button"
+                onClick={() => setThemeOpen(false)}
+                aria-label="بستن"
+                className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-5 text-white/50">
+              رنگ محیط ژن‌آموز را انتخاب کن. این انتخاب ذخیره می‌شود و روی درس‌ها و آزمون‌ها هم اعمال می‌شود.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {GENOTAB_THEMES.map((t) => {
+                const active = theme === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTheme(t.id)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-right transition-all",
+                      active
+                        ? "border-amber-300/70 bg-white/10 shadow-[0_10px_24px_-12px_rgba(251,191,36,0.6)]"
+                        : "border-white/10 bg-white/[0.04] hover:border-white/25 hover:bg-white/[0.07]",
+                    )}
+                  >
+                    <span
+                      className="size-8 shrink-0 rounded-full ring-2 ring-white/20"
+                      style={{ background: `radial-gradient(circle at 30% 30%, ${t.swatch}, ${t.bg} 72%)` }}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-extrabold">{t.label}</span>
+                    {active ? <Check className="size-4 text-amber-300" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

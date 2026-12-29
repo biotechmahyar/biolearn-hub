@@ -943,6 +943,7 @@
 /* ── ژن‌آموز (Genotab) — dark app theme ─────────────────────────────────── */
 .gt-app {
   color-scheme: dark;
+  background-color: var(--gt-bg, #06110f);
   --background: #06110f;
   --foreground: #f1f7f4;
   --card: rgba(255, 255, 255, 0.045);

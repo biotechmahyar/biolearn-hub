@@ -193,10 +193,28 @@ export const callAI = action({
     ];
 
     try {
-      const responseText = await requestCompletion(
-        { apiKey, baseUrl, model, provider, temperature, maxTokensPerRequest },
-        chatMessages,
-      );
+      let responseText = "";
+      let lastError: unknown = null;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          responseText = await requestCompletion(
+            { apiKey, baseUrl, model, provider, temperature, maxTokensPerRequest },
+            chatMessages,
+          );
+          lastError = null;
+          break;
+        } catch (error: unknown) {
+          lastError = error;
+          const m = error instanceof Error ? error.message.toLowerCase() : "";
+          const transient = m.includes("overloaded") || m.includes("503") || m.includes("429") || m.includes("timeout");
+          if (attempt === 1 && transient) {
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            continue;
+          }
+          break;
+        }
+      }
+      if (lastError) throw lastError;
 
       // Save the AI response
       await ctx.runMutation(internal.aiChat.saveAIMessage, {
@@ -206,10 +224,13 @@ export const callAI = action({
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "خطای ناشناخته";
       console.error("AI call failed:", msg);
+      const friendly = /overloaded|503|429|timeout/i.test(msg)
+        ? "سرور هوش مصنوعی موقتاً شلوغ است. لطفاً چند لحظه بعد دوباره تلاش کنید."
+        : `خطا در اتصال به هوش مصنوعی: ${msg}`;
       // Save error message so the user sees feedback
       await ctx.runMutation(internal.aiChat.saveAIMessage, {
         conversationId: args.conversationId,
-        content: `خطا در اتصال به هوش مصنوعی: ${msg}`,
+        content: friendly,
       });
     }
   },

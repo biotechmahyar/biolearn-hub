@@ -1,6 +1,6 @@
 import { httpAction } from "./_generated/server";
 import { internal, api } from "./_generated/api";
-import { mdToTelegramHtml, escapeTelegramHtml } from "./telegramHtml";
+import { plainPersianText, escapeTelegramHtml } from "./telegramHtml";
 
 const CHANNEL = "genova_iaut";
 
@@ -89,15 +89,23 @@ async function sendAppEntry(tok: string, chatId: number, tab: "genotab" | "lab")
 
 async function sendStartMenu(tok: string, chatId: number, firstName: string) {
   const welcome = `سلام ! 👋\nبه Genova Beta خوش آمدید.\n\nاز دکمه‌های پایین استفاده کن یا مستقیم وارد شو:\n🧬 ژن‌آموز — درس‌های تعاملی زیست‌شناسی\n🧪 GENOVA LAB — بازی آزمایشگاه\n\nورود به هر دو با همین حساب تلگرام است؛ بدون ثبت‌نام در سایت.`;
+  // Telegram rejects a reply_markup that mixes a reply keyboard with an inline
+  // keyboard, so the inline app buttons and the reply menu go in two messages.
   const res = await tgCall(tok, "sendMessage", {
     chat_id: chatId,
     text: welcome,
     parse_mode: "HTML",
-    reply_markup: { ...REPLY_KB, inline_keyboard: appButtons("genotab") },
+    reply_markup: { inline_keyboard: appButtons("genotab") },
   });
-  if (res?.ok) return;
-  const fallback = appButtons("genotab").map((row) => row.map((btn: any) => ({ text: btn.text, url: btn.web_app.url })));
-  await tgCall(tok, "sendMessage", { chat_id: chatId, text: welcome, parse_mode: "HTML", reply_markup: { ...REPLY_KB, inline_keyboard: fallback } });
+  if (!res?.ok) {
+    const fallback = appButtons("genotab").map((row) => row.map((btn: any) => ({ text: btn.text, url: btn.web_app.url })));
+    await tgCall(tok, "sendMessage", { chat_id: chatId, text: welcome, parse_mode: "HTML", reply_markup: { inline_keyboard: fallback } });
+  }
+  await tgCall(tok, "sendMessage", {
+    chat_id: chatId,
+    text: "منوی ثابت پایین فعال شد 👇",
+    reply_markup: REPLY_KB,
+  });
 }
 
 // ── Admin: AI post builder ──────────────────────────────────────────────────
@@ -320,7 +328,7 @@ async function forwardToAdmins(ctx: any, tok: string, telegramId: number, firstN
     for (const adminId of admins) {
       if (adminId === telegramId) continue;
       const uname = username ? ` (@${username})` : "";
-      await sendMsg(tok, adminId, `📩 <b>پیام جدید</b>\nاز: ${firstName}${uname} (id:${telegramId})\n\n${text}`);
+      await sendMsg(tok, adminId, `📩 <b>پیام جدید</b>\nاز: ${escapeTelegramHtml(firstName)}${escapeTelegramHtml(uname)} (id:${telegramId})\n\n${escapeTelegramHtml(text)}`);
     }
   } catch { /* ignore */ }
 }
@@ -357,8 +365,10 @@ async function doAi(ctx: any, tok: string, chatId: number, telegramId: number, p
   const rawBase = (cfg.baseUrl || "").trim().replace(/\/+$/, "");
   const base = rawBase.replace(/\/v1$/, "");
   const system = (cfg.systemPrompt || "شما یک دستیار تخصصی علوم زیستی هستید.") +
-    "\n\nپاسخ را کوتاه، ساده و فارسی بده. از ایموجی مناسب استفاده کن. " +
-    "از markdown استفاده نکن؛ فقط HTML تلگرام (<b>, <i>, <code>) در صورت نیاز. " +
+    "\n\nپاسخ را کوتاه، ساده و فقط به زبان فارسی روان بده. از ایموجی مناسب استفاده کن. " +
+    "از HTML، تگ، markdown و ستاره استفاده نکن. " +
+    "از حروف انگلیسی و اعداد لاتین استفاده نکن و همه‌چیز را فارسی بنویس. " +
+    "حرکات و اعراب (فتحه، کسره، ضمه، تشدید) روی کلمات نگذار. " +
     "پاسخ را در چند پاراگراف کوتاه بده.";
   let answer = "";
   try {
@@ -394,9 +404,9 @@ async function doAi(ctx: any, tok: string, chatId: number, telegramId: number, p
     await sendMsg(tok, chatId, `⚠️ ${err instanceof Error ? escapeTelegramHtml(err.message) : "خطای هوش مصنوعی"}`);
     return;
   }
-  const html = mdToTelegramHtml(answer);
-  const truncated = html.length > 3800 ? html.slice(0, 3800) + "\n\n…" : html;
-  await sendMsg(tok, chatId, `${truncated || "پاسخی دریافت نشد."}`, AI_CANCEL_KB);
+  const plain = plainPersianText(answer);
+  const clipped = plain.length > 3700 ? plain.slice(0, 3700) + "\n\n…" : plain;
+  await sendMsg(tok, chatId, `${escapeTelegramHtml(clipped) || "پاسخی دریافت نشد."}`, AI_CANCEL_KB);
 }
 
 export const handleBetaWebhook = httpAction(async (ctx, request) => {
@@ -592,7 +602,7 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
     if (m) {
       const targetId = parseInt(m[1], 10);
       const kb = { inline_keyboard: [[{ text: "💬 پاسخ", callback_data: "cmd_reply_admin" }, { text: "✅ پایان مکالمه", callback_data: "cmd_end_chat" }]] };
-      await sendMsg(tok, targetId, `👁 ادمین پیام شما را دید.\n\n💬 <b>پاسخ ادمین:</b>\n\n${text}`, kb);
+      await sendMsg(tok, targetId, `👁 ادمین پیام شما را دید.\n\n💬 <b>پاسخ ادمین:</b>\n\n${escapeTelegramHtml(text)}`, kb);
       await sendMsg(tok, chatId, "✅ پاسخ ارسال شد.", REPLY_KB);
       return new Response("ok", { status: 200 });
     }
@@ -666,7 +676,7 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
     let sent = 0;
     for (const id of ids) {
       if (id === telegramId) continue;
-      await sendMsg(tok, id, `📢 <b>اطلاع‌رسانی:</b>\n\n${body}`, REPLY_KB);
+      await sendMsg(tok, id, `📢 <b>اطلاع‌رسانی:</b>\n\n${escapeTelegramHtml(body)}`, REPLY_KB);
       sent++;
     }
     await sendMsg(tok, chatId, `✅ ارسال شد به ${sent} کاربر.`, REPLY_KB);
@@ -693,7 +703,7 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
     const res = await tgCall(tok, "sendMessage", {
       chat_id: chatId,
       text: help,
-      reply_markup: { ...REPLY_KB, inline_keyboard: appButtons("genotab") },
+      reply_markup: { inline_keyboard: appButtons("genotab") },
     });
     if (!res?.ok) await sendMsg(tok, chatId, help, REPLY_KB);
     return new Response("ok", { status: 200 });
@@ -787,12 +797,12 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
         const body = m[2].trim();
         const u: any = await ctx.runQuery(internal.betaBot.getUser, { telegramId: targetId });
         if (!u) { await sendMsg(tok, chatId, `❌ کاربر با آیدی ${targetId} پیدا نشد.`, adminKb()); return new Response("ok", { status: 200 }); }
-        await sendMsg(tok, targetId, `✉️ <b>پیام از مدیر:</b>\n\n${body}`, REPLY_KB);
+        await sendMsg(tok, targetId, `✉️ <b>پیام از مدیر:</b>\n\n${escapeTelegramHtml(body)}`, REPLY_KB);
         await sendMsg(tok, chatId, `✅ پیام به ${u.firstName ?? targetId} ارسال شد.`, adminKb());
         return new Response("ok", { status: 200 });
       }
       if (pending.kind === "channel") {
-        await tg(tok, "sendMessage", { chat_id: `@${CHANNEL}`, text: `📣 <b>اطلاع‌رسانی:</b>\n\n${text}`, parse_mode: "HTML" });
+        await tg(tok, "sendMessage", { chat_id: `@${CHANNEL}`, text: `📣 <b>اطلاع‌رسانی:</b>\n\n${escapeTelegramHtml(text)}`, parse_mode: "HTML" });
         await sendMsg(tok, chatId, `✅ پیام در کانال @${CHANNEL} ارسال شد.`, adminKb());
         return new Response("ok", { status: 200 });
       }
@@ -854,7 +864,7 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
       let sent = 0;
       for (const id of ids) {
         if (id === telegramId) continue;
-        await sendMsg(tok, id, `📢 <b>اطلاع‌رسانی:</b>\n\n${text}`, REPLY_KB);
+        await sendMsg(tok, id, `📢 <b>اطلاع‌رسانی:</b>\n\n${escapeTelegramHtml(text)}`, REPLY_KB);
         sent++;
       }
       await sendMsg(tok, chatId, `✅ ارسال شد به ${sent} کاربر.`, REPLY_KB);
@@ -910,7 +920,7 @@ export const handleBetaWebhook = httpAction(async (ctx, request) => {
 async function showProfile(ctx: any, tok: string, chatId: number, telegramId: number) {
   const u = await ctx.runQuery(internal.betaBot.getUser, { telegramId });
   const refCount = await ctx.runQuery(internal.betaBot.countReferrals, { telegramId });
-  const text = `👤 <b>پروفایل</b>\n\nنام: ${u?.firstName ?? "—"}\nusername: ${u?.username ? "@" + u.username : "—"}\nاعتبار: ${(u?.credits ?? 0).toLocaleString()} تومان\nمعرفی‌ها: ${refCount}\nعضو کانال: ${u?.channelMember ? "✅" : "❌"}`;
+  const text = `👤 <b>پروفایل</b>\n\nنام: ${escapeTelegramHtml(u?.firstName ?? "—")}\nusername: ${u?.username ? "@" + escapeTelegramHtml(u.username) : "—"}\nاعتبار: ${(u?.credits ?? 0).toLocaleString()} تومان\nمعرفی‌ها: ${refCount}\nعضو کانال: ${u?.channelMember ? "✅" : "❌"}`;
   await sendMsg(tok, chatId, text, REPLY_KB);
 }
 
@@ -935,7 +945,7 @@ async function showSub(ctx: any, tok: string, chatId: number, telegramId: number
 
 async function showReferral(ctx: any, tok: string, chatId: number, telegramId: number) {
   const link = `https://t.me/Genovabeta_bot?start=REF${telegramId}`;
-  const text = `🔗 <b>معرفی به دوستان</b>\n\nبه ازای هر دوستی که با لینک شما عضو شود، ۵,۰۰۰ تومان اعتبار دریافت می‌کنید.\n\n🔗 لینک اختصاصی شما:\n<code>${link}</code>`;
+  const text = `🔗 <b>معرفی به دوستان</b>\n\nبه ازای هر دوستی که با لینک شما عضو شود، ۵,۰۰۰ تومان اعتبار دریافت می‌کنید.\n\n🔗 لینک اختصاصی شما:\n<code>${escapeTelegramHtml(link)}</code>`;
   await sendMsg(tok, chatId, text, REPLY_KB);
 }
 

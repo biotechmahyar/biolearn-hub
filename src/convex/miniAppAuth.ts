@@ -290,8 +290,13 @@ export async function resolveMiniAppIdentity(
     bale: string | null;
   };
 
+  // Mini Apps opened from the Genova Beta bot carry initData signed by the
+  // beta bot token, so it is accepted as another Telegram token. Telegram user
+  // ids are global, so linking still targets the same messenger account.
+  const betaToken = process.env.TELEGRAM_BETA_BOT_TOKEN?.trim() || null;
   const attempts: { platform: MiniAppPlatformName; token: string | null }[] = [
     { platform: "telegram", token: tokens?.telegram ?? null },
+    { platform: "telegram", token: betaToken && betaToken !== tokens?.telegram ? betaToken : null },
     { platform: "bale", token: tokens?.bale ?? null },
   ];
 

@@ -2,8 +2,9 @@ import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { LAB_EXPERIMENTS } from "./experiments";
+import { ROOM_BY_ID } from "./rooms";
 import { makeLabelTexture } from "./labels";
-import type { StationId, StationProgress } from "@/lib/virtual-lab-3d/lab-store";
+import type { RoomId, StationId, StationProgress } from "@/lib/virtual-lab-3d/lab-store";
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SMALL PROPS (shared decor)
@@ -286,10 +287,330 @@ function BiohazardBin({ position }: { position: [number, number, number] }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  LAB SAMPLES & ADVANCED EQUIPMENT
+// ─────────────────────────────────────────────────────────────────────────────
+
+function PetriDish({
+  position,
+  color = "#f59e0b",
+  colonies = 14,
+  scale = 1,
+}: {
+  position: [number, number, number];
+  color?: string;
+  colonies?: number;
+  scale?: number;
+}) {
+  // Deterministic pseudo-random colony positions so the dish never flickers.
+  const points = useMemo(
+    () =>
+      Array.from({ length: colonies }, (_, i) => {
+        const angle = i * 2.399963;
+        const radius = 0.012 + ((i * 37) % 100) / 100 * 0.105;
+        return [Math.cos(angle) * radius, 0.012 + (i % 3) * 0.001, Math.sin(angle) * radius] as [number, number, number];
+      }),
+    [colonies],
+  );
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.018, 0]} castShadow>
+        <cylinderGeometry args={[0.14, 0.14, 0.036, 26]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.32} roughness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.022, 0]}>
+        <cylinderGeometry args={[0.128, 0.128, 0.018, 26]} />
+        <meshStandardMaterial color={color} roughness={0.55} transparent opacity={0.85} />
+      </mesh>
+      {points.map((p, i) => (
+        <mesh key={i} position={[p[0], 0.036, p[2]]}>
+          <sphereGeometry args={[0.011 + (i % 3) * 0.003, 8, 8]} />
+          <meshStandardMaterial color={i % 4 === 0 ? "#fef08a" : "#f8fafc"} roughness={0.5} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.042, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.14, 0.006, 8, 26]} />
+        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.55} roughness={0.05} />
+      </mesh>
+    </group>
+  );
+}
+
+function CultureFlask({
+  position,
+  color = "#f59e0b",
+  scale = 1,
+}: {
+  position: [number, number, number];
+  color?: string;
+  scale?: number;
+}) {
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.09, 0]} castShadow>
+        <cylinderGeometry args={[0.105, 0.125, 0.18, 22, 1, true]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.3} roughness={0.05} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.06, 0]}>
+        <cylinderGeometry args={[0.095, 0.112, 0.085, 22]} />
+        <meshStandardMaterial color={color} transparent opacity={0.72} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.225, 0]} castShadow>
+        <cylinderGeometry args={[0.03, 0.05, 0.11, 18]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.35} roughness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.29, 0]}>
+        <cylinderGeometry args={[0.032, 0.032, 0.025, 16]} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.4} />
+      </mesh>
+      {Array.from({ length: 6 }, (_, i) => (
+        <mesh key={i} position={[Math.sin(i * 1.7) * 0.05, 0.04 + i * 0.012, Math.cos(i * 2.1) * 0.05]}>
+          <sphereGeometry args={[0.008, 6, 6]} />
+          <meshStandardMaterial color="#fde68a" roughness={0.5} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function MicroplateModel({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  const shades = [0.12, 0.2, 0.32, 0.5, 0.68, 0.86];
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.02, 0]} castShadow>
+        <boxGeometry args={[0.42, 0.04, 0.28]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+      </mesh>
+      {Array.from({ length: 6 }, (_, col) =>
+        Array.from({ length: 4 }, (_, row) => (
+          <mesh key={`${col}-${row}`} position={[-0.16 + col * 0.064, 0.043, -0.09 + row * 0.06]}>
+            <cylinderGeometry args={[0.021, 0.021, 0.01, 12]} />
+            <meshStandardMaterial color="#7c3aed" transparent opacity={shades[col]} roughness={0.25} />
+          </mesh>
+        )),
+      )}
+    </group>
+  );
+}
+
+function DnaHelixModel({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  const rungs = useMemo(() => Array.from({ length: 16 }, (_, i) => i), []);
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.03, 0]} castShadow>
+        <cylinderGeometry args={[0.15, 0.17, 0.06, 20]} />
+        <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.3} />
+      </mesh>
+      {rungs.map((i) => {
+        const y = 0.12 + i * 0.075;
+        const angle = i * 0.62;
+        const x1 = Math.sin(angle) * 0.14;
+        const z1 = Math.cos(angle) * 0.14;
+        const x2 = -x1;
+        const z2 = -z1;
+        return (
+          <group key={i}>
+            <mesh position={[x1, y, z1]}>
+              <sphereGeometry args={[0.036, 12, 12]} />
+              <meshStandardMaterial color={i % 2 === 0 ? "#38bdf8" : "#0ea5e9"} roughness={0.3} metalness={0.15} />
+            </mesh>
+            <mesh position={[x2, y, z2]}>
+              <sphereGeometry args={[0.036, 12, 12]} />
+              <meshStandardMaterial color={i % 2 === 0 ? "#a78bfa" : "#8b5cf6"} roughness={0.3} metalness={0.15} />
+            </mesh>
+            <mesh position={[0, y, 0]} rotation={[0, -angle, Math.PI / 2]}>
+              <cylinderGeometry args={[0.012, 0.012, 0.26, 8]} />
+              <meshStandardMaterial color={i % 3 === 0 ? "#fbbf24" : "#e2e8f0"} roughness={0.4} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function MoleculeModel({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  const atoms: { p: [number, number, number]; c: string; r: number }[] = [
+    { p: [0, 0.26, 0], c: "#0f172a", r: 0.09 },
+    { p: [0.2, 0.36, 0], c: "#ef4444", r: 0.065 },
+    { p: [-0.2, 0.36, 0], c: "#ef4444", r: 0.065 },
+    { p: [0, 0.1, 0.18], c: "#e2e8f0", r: 0.055 },
+    { p: [0.24, 0.14, 0.08], c: "#38bdf8", r: 0.05 },
+    { p: [-0.24, 0.14, 0.08], c: "#38bdf8", r: 0.05 },
+  ];
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.02, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.14, 0.04, 18]} />
+        <meshStandardMaterial color="#475569" roughness={0.4} />
+      </mesh>
+      {atoms.map((a, i) => (
+        <mesh key={i} position={a.p}>
+          <sphereGeometry args={[a.r, 16, 16]} />
+          <meshStandardMaterial color={a.c} roughness={0.25} metalness={0.15} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function AutoclaveModel({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.62, 0]} castShadow>
+        <boxGeometry args={[0.82, 1.24, 0.72]} />
+        <meshStandardMaterial color="#dbe4e8" roughness={0.4} metalness={0.25} />
+      </mesh>
+      <mesh position={[0, 0.78, 0.37]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.27, 0.27, 0.05, 26]} />
+        <meshStandardMaterial color="#64748b" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.78, 0.4]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.16, 0.16, 0.04, 22]} />
+        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.55} roughness={0.1} />
+      </mesh>
+      <mesh position={[0, 1.04, 0.36]}>
+        <boxGeometry args={[0.18, 0.1, 0.02]} />
+        <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.7} />
+      </mesh>
+      <mesh position={[0.16, 1.19, 0.36]}>
+        <cylinderGeometry args={[0.02, 0.02, 0.03, 10]} />
+        <meshStandardMaterial color="#ef4444" roughness={0.4} />
+      </mesh>
+      <mesh position={[-0.16, 1.19, 0.36]}>
+        <cylinderGeometry args={[0.02, 0.02, 0.03, 10]} />
+        <meshStandardMaterial color="#22c55e" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.3, 0.36]}>
+        <boxGeometry args={[0.5, 0.03, 0.02]} />
+        <meshStandardMaterial color="#94a3b8" roughness={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+function BiosafetyHood({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.5, 0]} castShadow>
+        <boxGeometry args={[1.5, 1.0, 0.7]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 1.12, 0.05]} castShadow>
+        <boxGeometry args={[1.5, 0.26, 0.72]} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 1.16, 0.42]}>
+        <boxGeometry args={[1.3, 0.16, 0.02]} />
+        <meshStandardMaterial color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh position={[0, 0.86, 0.36]} rotation={[0.25, 0, 0]}>
+        <boxGeometry args={[1.2, 0.44, 0.02]} />
+        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.28} roughness={0.05} />
+      </mesh>
+      {[-0.45, 0, 0.45].map((x) => (
+        <mesh key={x} position={[x, 1.005, 0.1]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.05, 10]} />
+          <meshStandardMaterial color="#fef08a" emissive="#fde047" emissiveIntensity={0.9} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.03, 0]}>
+        <boxGeometry args={[1.4, 0.06, 0.6]} />
+        <meshStandardMaterial color="#64748b" roughness={0.4} metalness={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
+function RoomDecor({ room }: { room: RoomId }) {
+  if (room === "chemistry") {
+    return (
+      <group>
+        {/* volumetric flasks & reagent tray on the back bench */}
+        {[0.1, 0.45, 0.8].map((x, i) => (
+          <group key={x} position={[x, 1.0, -4.62]}>
+            <mesh position={[0, 0.09, 0]}>
+              <sphereGeometry args={[0.075, 16, 16]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.35} roughness={0.05} />
+            </mesh>
+            <mesh position={[0, 0.05, 0]}>
+              <sphereGeometry args={[0.062, 14, 14]} />
+              <meshStandardMaterial color={["#38bdf8", "#fbbf24", "#f472b6"][i]} transparent opacity={0.7} />
+            </mesh>
+            <mesh position={[0, 0.2, 0]}>
+              <cylinderGeometry args={[0.016, 0.02, 0.14, 10]} />
+              <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.45} />
+            </mesh>
+          </group>
+        ))}
+        <MoleculeModel position={[3.1, 1.0, -4.6]} scale={1.15} />
+        <TubeRack position={[1.7, 1.0, -4.55]} colors={["#f97316", "#fbbf24", "#38bdf8", "#a855f7", "#34d399"]} />
+        <Burner position={[-3.65, 1.0, -4.55]} />
+        <Glassware position={[4.4, 1.0, -4.6]} />
+        <Bottle position={[5.3, 1.0, -4.55]} color="#0ea5e9" height={0.26} />
+        <Bottle position={[5.05, 1.0, -4.7]} color="#ef4444" height={0.2} />
+      </group>
+    );
+  }
+  if (room === "molecular") {
+    return (
+      <group>
+        <DnaHelixModel position={[4.2, 1.0, -4.5]} scale={1.05} />
+        <TubeRack position={[0.8, 1.0, -4.55]} colors={["#38bdf8", "#38bdf8", "#a855f7", "#a855f7", "#f97316", "#22c55e"]} />
+        <TipBox position={[2.1, 1.0, -4.62]} color="#38bdf8" />
+        <TipBox position={[2.55, 1.0, -4.62]} color="#a855f7" />
+        <Glassware position={[5.35, 1.0, -4.6]} />
+        <Bottle position={[3.2, 1.0, -4.62]} color="#0ea5e9" height={0.2} />
+        {/* ice bucket next to PCR area */}
+        <group position={[-3.4, 1.0, -4.58]}>
+          <mesh position={[0, 0.07, 0]} castShadow>
+            <cylinderGeometry args={[0.17, 0.14, 0.16, 20]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <cylinderGeometry args={[0.145, 0.145, 0.03, 20]} />
+            <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.65} roughness={0.1} />
+          </mesh>
+          {[-0.06, 0, 0.06].map((x, i) => (
+            <mesh key={x} position={[x, 0.19, i === 1 ? 0.03 : -0.02]}>
+              <cylinderGeometry args={[0.014, 0.014, 0.06, 8]} />
+              <meshPhysicalMaterial color={["#f97316", "#38bdf8", "#22c55e"][i]} transparent opacity={0.8} />
+            </mesh>
+          ))}
+        </group>
+        <BiosafetyHood position={[-1.9, 0, 4.55]} />
+      </group>
+    );
+  }
+  return (
+    <group>
+      <PetriDish position={[1.0, 1.0, -4.6]} color="#f59e0b" colonies={18} />
+      <PetriDish position={[1.35, 1.0, -4.55]} color="#fb7185" colonies={9} scale={0.9} />
+      <PetriDish position={[1.18, 1.032, -4.58]} color="#34d399" colonies={6} scale={0.82} />
+      <CultureFlask position={[2.35, 1.0, -4.58]} color="#f59e0b" scale={1.05} />
+      <CultureFlask position={[2.85, 1.0, -4.62]} color="#38bdf8" scale={0.9} />
+      <PetriDish position={[3.55, 1.0, -4.58]} color="#a78bfa" colonies={12} scale={1.05} />
+      <Glassware position={[4.5, 1.0, -4.6]} />
+      <TubeRack position={[-3.35, 1.0, -4.55]} colors={["#facc15", "#facc15", "#38bdf8", "#38bdf8", "#f97316"]} />
+      {/* hanging bacterial cell model on back wall shelf */}
+      <group position={[-0.4, 2.4, -4.82]}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[i * 0.22 - 0.22, 0, 0]} rotation={[0, 0, i % 2 === 0 ? 0.2 : -0.3]}>
+            <capsuleGeometry args={[0.045, 0.16, 8, 12]} />
+            <meshStandardMaterial color={i === 1 ? "#34d399" : "#38bdf8"} roughness={0.35} />
+          </mesh>
+        ))}
+      </group>
+      <AutoclaveModel position={[3.1, 0, 4.5]} />
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  ROOM SHELL
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function LabRoom() {
+export function LabRoom({ room = "chemistry" }: { room?: RoomId }) {
+  const meta = ROOM_BY_ID[room];
   const panels: [number, number, number][] = [
     [-3.6, 3.32, -2.4],
     [0, 3.32, -2.4],
@@ -304,9 +625,9 @@ export function LabRoom() {
       {/* floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[14, 10]} />
-        <meshStandardMaterial color="#e7eeee" roughness={0.85} />
+        <meshStandardMaterial color={meta.floor} roughness={0.85} />
       </mesh>
-      <gridHelper args={[14, 28, "#cfdadd", "#d8e2e5"]} position={[0, 0.004, 0]} />
+      <gridHelper args={[14, 28, meta.floorLine, meta.floorLine]} position={[0, 0.004, 0]} />
       {/* safety-line walkway */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 2.7]}>
         <planeGeometry args={[8.4, 0.06]} />
@@ -328,24 +649,24 @@ export function LabRoom() {
       {/* walls */}
       <mesh position={[0, 1.7, -5.1]} receiveShadow>
         <boxGeometry args={[14.4, 3.4, 0.2]} />
-        <meshStandardMaterial color="#f0f5f4" roughness={0.9} />
+        <meshStandardMaterial color={meta.wall} roughness={0.9} />
       </mesh>
       <mesh position={[0, 1.7, 5.1]}>
         <boxGeometry args={[14.4, 3.4, 0.2]} />
-        <meshStandardMaterial color="#eef3f2" roughness={0.9} />
+        <meshStandardMaterial color={meta.wallSide} roughness={0.9} />
       </mesh>
       <mesh position={[-7.1, 1.7, 0]} receiveShadow>
         <boxGeometry args={[0.2, 3.4, 10.4]} />
-        <meshStandardMaterial color="#edf3f2" roughness={0.9} />
+        <meshStandardMaterial color={meta.wallSide} roughness={0.9} />
       </mesh>
       <mesh position={[7.1, 1.7, 0]} receiveShadow>
         <boxGeometry args={[0.2, 3.4, 10.4]} />
-        <meshStandardMaterial color="#edf3f2" roughness={0.9} />
+        <meshStandardMaterial color={meta.wallSide} roughness={0.9} />
       </mesh>
-      {/* emerald accent stripe on back wall */}
+      {/* accent stripe on back wall */}
       <mesh position={[0, 2.62, -4.985]}>
         <boxGeometry args={[13.6, 0.05, 0.02]} />
-        <meshStandardMaterial color="#10b981" emissive="#10b981" emissiveIntensity={0.25} />
+        <meshStandardMaterial color={meta.accent} emissive={meta.accent} emissiveIntensity={0.25} />
       </mesh>
 
       {/* posters on side walls */}
@@ -517,6 +838,9 @@ export function LabRoom() {
         <Bottle position={[1.45, 1.0, -0.32]} color="#0ea5e9" height={0.22} scale={0.8} />
         <Bottle position={[1.42, 1.0, -0.1]} color="#f59e0b" height={0.2} scale={0.8} />
       </group>
+
+      {/* room-specific samples and advanced equipment */}
+      <RoomDecor room={room} />
 
       {/* wall clock */}
       <group position={[0, 2.95, -4.98]}>
@@ -891,6 +1215,307 @@ function GelModel({ active }: { active: boolean }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  NEW STATION MODELS (molecular & microbiology)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function SdsPageModel({ active }: { active: boolean }) {
+  const led = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame((s) => {
+    if (led.current) led.current.emissiveIntensity = active ? 1.1 + Math.sin(s.clock.elapsedTime * 4) * 0.5 : 0.45;
+  });
+  const lanes = [-0.12, -0.06, 0, 0.06, 0.12];
+  const bandYs = [0.11, 0.17, 0.23, 0.29, 0.35];
+  return (
+    <group>
+      {/* buffer tank */}
+      <mesh position={[0, 0.11, 0]} castShadow>
+        <boxGeometry args={[0.44, 0.22, 0.22]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.09, 0]}>
+        <boxGeometry args={[0.4, 0.13, 0.18]} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.4} />
+      </mesh>
+      {/* glass plates + gel slab */}
+      <mesh position={[0, 0.25, -0.055]}>
+        <boxGeometry args={[0.36, 0.32, 0.012]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.3} roughness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.25, 0.045]}>
+        <boxGeometry args={[0.36, 0.32, 0.012]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.3} roughness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.255, -0.005]}>
+        <boxGeometry args={[0.3, 0.28, 0.018]} />
+        <meshStandardMaterial color="#99f6e4" transparent opacity={0.72} roughness={0.2} />
+      </mesh>
+      {/* protein bands (ladder + sample lanes) */}
+      {lanes.map((x, lane) =>
+        bandYs.map((y, i) => {
+          if ((lane + i) % 3 !== 0 && lane !== 0) return null;
+          return (
+            <mesh key={`${lane}-${i}`} position={[x, y, 0.006]}>
+              <boxGeometry args={[0.04, 0.012, 0.004]} />
+              <meshStandardMaterial color={lane === 0 ? "#1d4ed8" : "#7c3aed"} emissive="#7c3aed" emissiveIntensity={0.2} />
+            </mesh>
+          );
+        }),
+      )}
+      {/* electrodes */}
+      {[-0.19, 0.19].map((x) => (
+        <mesh key={x} position={[x, 0.3, -0.09]}>
+          <cylinderGeometry args={[0.008, 0.008, 0.34, 8]} />
+          <meshStandardMaterial color={x < 0 ? "#1f2937" : "#dc2626"} roughness={0.4} />
+        </mesh>
+      ))}
+      {/* power supply */}
+      <group position={[0, 0, 0.2]}>
+        <mesh position={[0, 0.08, 0]} castShadow>
+          <boxGeometry args={[0.36, 0.16, 0.12]} />
+          <meshStandardMaterial color="#334155" roughness={0.45} />
+        </mesh>
+        <mesh position={[-0.07, 0.095, 0.064]}>
+          <boxGeometry args={[0.15, 0.06, 0.012]} />
+          <meshStandardMaterial ref={led} color="#0f172a" emissive="#34d399" emissiveIntensity={0.6} />
+        </mesh>
+        <mesh position={[0.1, 0.08, 0.064]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.02, 12]} />
+          <meshStandardMaterial color="#ef4444" roughness={0.4} />
+        </mesh>
+        <mesh position={[0.14, 0.08, 0.064]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.02, 12]} />
+          <meshStandardMaterial color="#1f2937" roughness={0.4} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function WesternBlotModel({ active }: { active: boolean }) {
+  const tray = useRef<THREE.Group>(null);
+  useFrame((s) => {
+    if (tray.current && active) tray.current.position.x = Math.sin(s.clock.elapsedTime * 2.5) * 0.02;
+  });
+  return (
+    <group>
+      {/* transfer tank */}
+      <mesh position={[0, 0.07, -0.02]} castShadow>
+        <boxGeometry args={[0.48, 0.12, 0.3]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.055, -0.02]}>
+        <boxGeometry args={[0.44, 0.06, 0.26]} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.42} />
+      </mesh>
+      {[-0.21, 0.21].map((x) => (
+        <mesh key={x} position={[x, 0.1, -0.1]}>
+          <cylinderGeometry args={[0.008, 0.008, 0.14, 8]} />
+          <meshStandardMaterial color={x < 0 ? "#1f2937" : "#dc2626"} roughness={0.4} />
+        </mesh>
+      ))}
+      {/* transfer cassette + membrane with bands */}
+      <group ref={tray} position={[0, 0.14, -0.02]}>
+        <mesh>
+          <boxGeometry args={[0.34, 0.02, 0.2]} />
+          <meshStandardMaterial color="#64748b" roughness={0.4} metalness={0.25} />
+        </mesh>
+        <mesh position={[0, 0.016, 0]}>
+          <boxGeometry args={[0.28, 0.008, 0.14]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+        </mesh>
+        {[0.03, 0.0, -0.03].map((x, i) => (
+          <mesh key={x} position={[x, 0.022, -0.02 + i * 0.02]}>
+            <boxGeometry args={[0.045, 0.004, 0.008]} />
+            <meshStandardMaterial color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.3} />
+          </mesh>
+        ))}
+      </group>
+      {/* wash tray + antibody bottles */}
+      <mesh position={[-0.16, 0.03, 0.16]}>
+        <boxGeometry args={[0.2, 0.04, 0.14]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+      </mesh>
+      {[0.1, 0.17].map((x, i) => (
+        <group key={x} position={[x, 0, 0.17]}>
+          <mesh position={[0, 0.07, 0]} castShadow>
+            <cylinderGeometry args={[0.035, 0.04, 0.14, 12]} />
+            <meshStandardMaterial color={i === 0 ? "#7c3aed" : "#0ea5e9"} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.16, 0]}>
+            <cylinderGeometry args={[0.016, 0.02, 0.05, 10]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* ECL / shaker box */}
+      <mesh position={[0.2, 0.03, 0.18]} castShadow>
+        <boxGeometry args={[0.12, 0.06, 0.12]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.4} />
+      </mesh>
+    </group>
+  );
+}
+
+function ProteinAssayModel() {
+  return (
+    <group>
+      <MicroplateModel position={[0, 0, 0.1]} scale={1.15} />
+      {/* plate reader behind the plate */}
+      <mesh position={[0, 0.09, -0.18]} castShadow>
+        <boxGeometry args={[0.42, 0.18, 0.2]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+      </mesh>
+      <mesh position={[-0.06, 0.11, -0.075]}>
+        <boxGeometry args={[0.2, 0.08, 0.015]} />
+        <meshStandardMaterial color="#1e293b" emissive="#a78bfa" emissiveIntensity={0.55} />
+      </mesh>
+      <mesh position={[0.14, 0.08, -0.075]}>
+        <boxGeometry args={[0.05, 0.03, 0.02]} />
+        <meshStandardMaterial color="#ef4444" roughness={0.4} />
+      </mesh>
+      {/* multi-channel pipette */}
+      <group position={[0.32, 0.02, 0.06]} rotation={[0, 0, -0.35]}>
+        <mesh position={[0, 0.12, 0]}>
+          <boxGeometry args={[0.06, 0.22, 0.05]} />
+          <meshStandardMaterial color="#334155" roughness={0.4} />
+        </mesh>
+        {[-0.08, -0.04, 0, 0.04, 0.08].map((z) => (
+          <mesh key={z} position={[0, -0.015, z]}>
+            <coneGeometry args={[0.012, 0.07, 8]} />
+            <meshStandardMaterial color="#fbbf24" roughness={0.4} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function ColonyCountModel({ active }: { active: boolean }) {
+  const screen = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame((s) => {
+    if (screen.current) screen.current.emissiveIntensity = active ? 0.8 + Math.sin(s.clock.elapsedTime * 3) * 0.3 : 0.35;
+  });
+  return (
+    <group>
+      <PetriDish position={[0, 0, 0.04]} color="#f59e0b" colonies={16} scale={1.25} />
+      <PetriDish position={[0.28, 0, 0.02]} color="#fb7185" colonies={8} scale={1.05} />
+      <PetriDish position={[0.16, 0.036, 0.03]} color="#34d399" colonies={5} scale={0.95} />
+      {/* automated colony counter */}
+      <mesh position={[-0.28, 0.09, -0.08]} castShadow>
+        <boxGeometry args={[0.3, 0.18, 0.3]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+      </mesh>
+      <mesh position={[-0.28, 0.19, -0.08]}>
+        <boxGeometry args={[0.22, 0.02, 0.22]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.3} />
+      </mesh>
+      <mesh position={[-0.28, 0.2, -0.08]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.085, 24]} />
+        <meshStandardMaterial ref={screen} color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.6} />
+      </mesh>
+      <mesh position={[-0.28, 0.11, 0.08]}>
+        <boxGeometry args={[0.12, 0.05, 0.015]} />
+        <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={0.5} />
+      </mesh>
+      {/* magnifier lamp */}
+      <group position={[0.3, 0.2, -0.12]}>
+        <mesh>
+          <torusGeometry args={[0.08, 0.012, 8, 24]} />
+          <meshStandardMaterial color="#64748b" roughness={0.4} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.075, 24]} />
+          <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.3} roughness={0.05} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function FermentationModel({ active }: { active: boolean }) {
+  const impeller = useRef<THREE.Group>(null);
+  const bubbles = useRef<THREE.Group>(null);
+  useFrame((s, dt) => {
+    if (impeller.current) impeller.current.rotation.y += (active ? 5 : 0.8) * dt;
+    if (bubbles.current) bubbles.current.position.y = Math.sin(s.clock.elapsedTime * 2.2) * 0.025;
+  });
+  return (
+    <group>
+      {/* vessel */}
+      <mesh position={[0, 0.3, 0]} castShadow>
+        <cylinderGeometry args={[0.19, 0.19, 0.56, 28, 1, true]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.26} roughness={0.05} side={THREE.DoubleSide} />
+      </mesh>
+      {/* broth */}
+      <mesh position={[0, 0.24, 0]}>
+        <cylinderGeometry args={[0.175, 0.175, 0.4, 24]} />
+        <meshStandardMaterial color="#f59e0b" transparent opacity={0.72} roughness={0.3} />
+      </mesh>
+      {/* top plate + motor */}
+      <mesh position={[0, 0.595, 0]} castShadow>
+        <cylinderGeometry args={[0.21, 0.21, 0.05, 24]} />
+        <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.68, 0]}>
+        <cylinderGeometry args={[0.075, 0.085, 0.13, 18]} />
+        <meshStandardMaterial color="#334155" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.78, 0]}>
+        <boxGeometry args={[0.22, 0.06, 0.14]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.78, 0.073]}>
+        <boxGeometry args={[0.13, 0.04, 0.012]} />
+        <meshStandardMaterial color="#0f172a" emissive="#34d399" emissiveIntensity={active ? 0.9 : 0.4} />
+      </mesh>
+      {/* impeller shaft + blades */}
+      <group ref={impeller} position={[0, 0.3, 0]}>
+        <mesh>
+          <cylinderGeometry args={[0.012, 0.012, 0.52, 10]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.6} roughness={0.25} />
+        </mesh>
+        {[0, Math.PI / 2].map((a) => (
+          <mesh key={a} rotation={[0, a, Math.PI / 2]} position={[0, -0.18, 0]}>
+            <boxGeometry args={[0.012, 0.22, 0.04]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.5} roughness={0.3} />
+          </mesh>
+        ))}
+      </group>
+      {/* bubbles */}
+      <group ref={bubbles}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <mesh key={i} position={[Math.sin(i * 1.4) * 0.11, 0.1 + i * 0.045, Math.cos(i * 2.1) * 0.11]}>
+            <sphereGeometry args={[0.012 + (i % 3) * 0.005, 8, 8]} />
+            <meshStandardMaterial color="#fef3c7" transparent opacity={0.65} />
+          </mesh>
+        ))}
+      </group>
+      {/* control panel */}
+      <group position={[0.34, 0, 0.02]}>
+        <mesh position={[0, 0.14, 0]} castShadow>
+          <boxGeometry args={[0.14, 0.28, 0.2]} />
+          <meshStandardMaterial color="#334155" roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.19, 0.1]}>
+          <boxGeometry args={[0.1, 0.07, 0.012]} />
+          <meshStandardMaterial color="#0f172a" emissive="#22d3ee" emissiveIntensity={0.6} />
+        </mesh>
+        {[0.12, 0.09].map((y, i) => (
+          <mesh key={y} position={[0, y, 0.1]}>
+            <boxGeometry args={[0.08, 0.022, 0.012]} />
+            <meshStandardMaterial color="#0f172a" emissive={i === 0 ? "#f59e0b" : "#ef4444"} emissiveIntensity={0.5} />
+          </mesh>
+        ))}
+      </group>
+      {/* feed bottles */}
+      {[-0.27, -0.33].map((x, i) => (
+        <Bottle key={x} position={[x, 0, 0.12]} color={i === 0 ? "#0ea5e9" : "#22c55e"} height={0.2} />
+      ))}
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  STATION WITH SPRITE LABEL + RING
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -945,9 +1570,14 @@ function StationModel({
         {id === "centrifuge" && <CentrifugeModel active={hovered || done} />}
         {id === "cellcount" && <CellStationModel />}
         {id === "bradford" && <BradfordModel />}
+        {id === "protein-assay" && <ProteinAssayModel />}
         {id === "microscope" && <MicroscopeModel />}
         {id === "pipette" && <PipetteModel />}
         {id === "gel" && <GelModel active={hovered || done} />}
+        {id === "sds-page" && <SdsPageModel active={hovered || done} />}
+        {id === "western-blot" && <WesternBlotModel active={hovered || done} />}
+        {id === "colony-count" && <ColonyCountModel active={hovered || done} />}
+        {id === "fermentation" && <FermentationModel active={hovered || done} />}
       </group>
 
       {/* interaction ring on the bench surface */}
@@ -994,15 +1624,18 @@ function StationModel({
 export function LabStations({
   hoveredId,
   progress,
+  room,
   onOpen,
 }: {
   hoveredId: StationId | null;
   progress: Record<string, StationProgress>;
+  room?: RoomId;
   onOpen: (id: StationId) => void;
 }) {
+  const list = room ? LAB_EXPERIMENTS.filter((e) => e.room === room) : LAB_EXPERIMENTS;
   return (
     <group>
-      {LAB_EXPERIMENTS.map((exp) => (
+      {list.map((exp) => (
         <StationModel
           key={exp.id}
           id={exp.id}

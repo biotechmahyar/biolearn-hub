@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+export type RoomId = "chemistry" | "molecular" | "microbiology";
+
 export type StationId =
   | "ph"
   | "saline"
@@ -9,7 +11,12 @@ export type StationId =
   | "bradford"
   | "microscope"
   | "pipette"
-  | "gel";
+  | "gel"
+  | "protein-assay"
+  | "sds-page"
+  | "western-blot"
+  | "colony-count"
+  | "fermentation";
 
 export interface StationProgress {
   done: boolean;
@@ -18,6 +25,7 @@ export interface StationProgress {
 }
 
 const STORAGE_KEY = "lab3d-progress-v1";
+const ROOM_KEY = "lab3d-room-v1";
 
 function loadProgress(): Record<string, StationProgress> {
   try {
@@ -41,6 +49,25 @@ function saveProgress(progress: Record<string, StationProgress>) {
   }
 }
 
+function loadRoom(): RoomId {
+  try {
+    if (typeof window === "undefined") return "chemistry";
+    const raw = window.localStorage.getItem(ROOM_KEY);
+    if (raw === "chemistry" || raw === "molecular" || raw === "microbiology") return raw;
+  } catch {
+    /* storage is optional */
+  }
+  return "chemistry";
+}
+
+function saveRoom(room: RoomId) {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(ROOM_KEY, room);
+  } catch {
+    /* storage is optional */
+  }
+}
+
 interface LabStore {
   manager: {
     yaw: number;
@@ -48,9 +75,11 @@ interface LabStore {
     locked: boolean;
     position: { x: number; y: number; z: number };
   };
+  room: RoomId;
   hoveredId: StationId | null;
   panelId: StationId | null;
   progress: Record<string, StationProgress>;
+  setRoom: (room: RoomId) => void;
   setLocked: (locked: boolean) => void;
   setHoveredId: (id: StationId | null) => void;
   setPanelId: (id: StationId | null) => void;
@@ -65,9 +94,14 @@ export const useLabStore = create<LabStore>((set) => ({
     locked: false,
     position: { x: 0, y: 1.65, z: 4.1 },
   },
+  room: loadRoom(),
   hoveredId: null,
   panelId: null,
   progress: loadProgress(),
+  setRoom: (room) => {
+    saveRoom(room);
+    set({ room, hoveredId: null, panelId: null });
+  },
   setLocked: (locked) =>
     set((s) => ({
       manager: { ...s.manager, locked },

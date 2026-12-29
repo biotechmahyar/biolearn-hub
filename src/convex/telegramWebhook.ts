@@ -1,6 +1,6 @@
 import { httpAction } from "./_generated/server";
 import { api, internal } from "./_generated/api";
-import { mdToTelegramHtml } from "./telegramHtml";
+import { plainPersianText, escapeTelegramHtml } from "./telegramHtml";
 
 // ── Telegram Webhook Handler ─────────────────────────────────────────────────
 // This is a PUBLIC httpAction — Telegram sends POST requests here.
@@ -190,9 +190,9 @@ async function handlePendingText(ctx: any, token: string, chatId: number, telegr
       prompt: text,
     });
     if (result.ok) {
-      const html = mdToTelegramHtml(result.answer);
-      const truncated = html.length > 3800 ? html.slice(0, 3800) + "\n\n…" : html;
-      await sendMsg(token, chatId, `${truncated}\n\n📊 باقی‌مانده امروز: ${result.remaining}/${result.limit}`);
+      const plain = plainPersianText(result.answer);
+      const clipped = plain.length > 3700 ? plain.slice(0, 3700) + "\n\n…" : plain;
+      await sendMsg(token, chatId, `${escapeTelegramHtml(clipped)}\n\n📊 باقی‌مانده امروز: ${result.remaining}/${result.limit}`);
     } else {
       await sendMsg(token, chatId, `⚠️ ${result.error}`);
     }

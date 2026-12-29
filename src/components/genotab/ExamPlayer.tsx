@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
@@ -21,11 +21,13 @@ export function ExamPlayer({
   kind,
   chapterId,
   courseSlug,
+  embedded = false,
   onExit,
 }: {
   kind: "chapter" | "course";
   chapterId?: string;
   courseSlug?: string;
+  embedded?: boolean;
   onExit: () => void;
 }) {
   const view = useQuery(api.genotabLearning.examView, { kind, chapterId, courseSlug });
@@ -40,17 +42,22 @@ export function ExamPlayer({
   const [result, setResult] = useState<ExamResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const lastResponse = useRef("");
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [index, feedback, result, started]);
 
   if (view === undefined) {
     return (
-      <div className="gt-app dark flex min-h-screen items-center justify-center bg-[#06110f]">
+      <div className={cn("gt-app dark flex items-center justify-center bg-[var(--gt-bg)]", embedded ? "h-full min-h-0" : "min-h-screen")}>
         <Loader2 className="size-6 animate-spin text-emerald-300" />
       </div>
     );
   }
   if (view === null) {
     return (
-      <div className="gt-app dark flex min-h-screen flex-col items-center justify-center bg-[#06110f] p-6 text-center">
+      <div className={cn("gt-app dark flex flex-col items-center justify-center bg-[var(--gt-bg)] p-6 text-center", embedded ? "h-full min-h-0" : "min-h-screen")}>
         <p className="text-sm font-bold text-white/70">آزمون در دسترس نیست.</p>
         <button type="button" onClick={onExit} className="mt-3 rounded-full bg-gradient-to-l from-amber-300 via-amber-400 to-orange-400 px-5 py-2 text-xs font-black text-[#241503]">
           بازگشت
@@ -95,7 +102,13 @@ export function ExamPlayer({
 
   if (result) {
     return (
-      <div className="gt-app dark relative min-h-screen overflow-hidden bg-[#06110f] px-4 py-8" dir="rtl">
+      <div
+        className={cn(
+          "gt-app dark relative overflow-hidden bg-[var(--gt-bg)] px-4 py-8",
+          embedded ? "h-full min-h-0 overflow-y-auto gt-scroll" : "min-h-screen",
+        )}
+        dir="rtl"
+      >
         <div className="pointer-events-none absolute -top-32 right-1/4 size-[460px] rounded-full bg-emerald-500/15 blur-[140px]" />
         <section className="relative mx-auto w-full max-w-lg rounded-[28px] border border-white/10 bg-white/[0.045] p-6 text-center shadow-[0_28px_60px_-32px_rgba(0,0,0,0.95)] backdrop-blur">
           <span className={cn("mx-auto flex size-16 items-center justify-center rounded-full", result.passed ? "bg-emerald-50" : "bg-rose-50")}>
@@ -141,7 +154,13 @@ export function ExamPlayer({
 
   if (!started) {
     return (
-      <div className="gt-app dark relative min-h-screen overflow-hidden bg-[#06110f] px-4 py-8" dir="rtl">
+      <div
+        className={cn(
+          "gt-app dark relative overflow-hidden bg-[var(--gt-bg)] px-4 py-8",
+          embedded ? "h-full min-h-0 overflow-y-auto gt-scroll" : "min-h-screen",
+        )}
+        dir="rtl"
+      >
         <div className="pointer-events-none absolute -top-32 right-1/4 size-[460px] rounded-full bg-emerald-500/15 blur-[140px]" />
         <section className="relative mx-auto w-full max-w-lg rounded-[28px] border border-white/10 bg-white/[0.045] p-6 text-center shadow-[0_28px_60px_-32px_rgba(0,0,0,0.95)] backdrop-blur">
           <span className="mx-auto flex size-16 items-center justify-center rounded-[22px] border border-amber-300/25 bg-amber-400/10 text-3xl">📝</span>
@@ -175,10 +194,16 @@ export function ExamPlayer({
   }
 
   return (
-    <div className="gt-app dark relative min-h-screen overflow-hidden bg-[#06110f] text-white" dir="rtl">
+    <div
+      className={cn(
+        "gt-app dark relative flex flex-col overflow-hidden bg-[var(--gt-bg)] text-white",
+        embedded ? "h-full min-h-0" : "min-h-screen",
+      )}
+      dir="rtl"
+    >
       <div className="pointer-events-none absolute -top-40 right-1/4 size-[520px] rounded-full bg-emerald-500/15 blur-[150px]" />
       <div className="pointer-events-none absolute -bottom-40 -left-20 size-[440px] rounded-full bg-amber-500/10 blur-[150px]" />
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#061310]/90 text-white backdrop-blur-xl">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-white/10 bg-[var(--gt-header)] text-white backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2.5">
           <button
             type="button"
@@ -197,7 +222,13 @@ export function ExamPlayer({
           </div>
         </div>
       </header>
-      <div className="relative z-10 mx-auto w-full max-w-2xl px-4 py-5">
+      <main
+        ref={mainRef}
+        className={cn(
+          "gt-scroll relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5",
+          embedded && "overflow-y-auto",
+        )}
+      >
 
       {question ? (
         <ExerciseView
@@ -221,7 +252,7 @@ export function ExamPlayer({
           <Loader2 className="size-3.5 animate-spin" /> در حال تصحیح آزمون…
         </p>
       ) : null}
-      </div>
+      </main>
     </div>
   );
 }
