@@ -176,9 +176,9 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
     <div
       className={cn(
         "gt-app dark relative isolate flex flex-col overflow-hidden bg-[var(--gt-bg)] text-white",
-        embedded ? "h-full max-h-full min-h-0 flex-1" : "h-screen",
+        embedded ? "absolute inset-0" : "h-screen",
       )}
-      style={embedded ? undefined : { height: "100dvh" }}
+      style={embedded ? { height: "auto" } : { height: "100dvh" }}
       dir="rtl"
     >
       <GlowBackdrop />
@@ -258,7 +258,7 @@ export default function GenotabPage({ embedded = false, onExit }: { embedded?: b
       <main
         ref={mainRef}
         className="gt-scroll relative z-10 min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain"
-        style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
+        style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", overflowY: "auto", minHeight: 0 }}
       >
         <div className="mx-auto w-full max-w-5xl px-4 pb-36 pt-4 sm:px-6">
           {screen === "home" ? (

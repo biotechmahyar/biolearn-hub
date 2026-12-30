@@ -38,6 +38,7 @@ import { VRStereoRenderer } from "./VRStereo";
 import { playerRig, resetVrLook } from "./playerRig";
 import { preloadLab } from "./preload";
 import { LabErrorBoundary } from "./LabErrorBoundary";
+import { LabEnvironment } from "./LabEnvironment";
 import { useLabStore, type RoomId, type StationId } from "@/lib/virtual-lab-3d/lab-store";
 
 const PLAYER_BOUNDS = { minX: -5.65, maxX: 5.65, minZ: -3.55, maxZ: 4.45 };
@@ -49,8 +50,27 @@ const OBSTACLES = [
   { minX: -1.75, maxX: 1.75, minZ: -0.15, maxZ: 1.35 }, // center island
 ];
 
-function hitsObstacle(x: number, z: number) {
-  for (const r of OBSTACLES) {
+// Floor-standing equipment placed against the front wall in each room.
+const ROOM_OBSTACLES: Record<RoomId, { minX: number; maxX: number; minZ: number; maxZ: number }[]> = {
+  chemistry: [
+    { minX: -3.35, maxX: -1.45, minZ: 3.9, maxZ: 5.2 }, // fume hood
+    { minX: 2.75, maxX: 3.9, minZ: 4.2, maxZ: 5.2 }, // waste station
+  ],
+  molecular: [
+    { minX: -3.1, maxX: -1.3, minZ: 3.9, maxZ: 5.2 }, // biosafety cabinet
+    { minX: 2.5, maxX: 3.5, minZ: 3.9, maxZ: 5.2 }, // shaker incubator
+    { minX: 2.75, maxX: 3.9, minZ: 4.2, maxZ: 5.2 }, // waste station
+  ],
+  microbiology: [
+    { minX: -5.55, maxX: -3.8, minZ: 3.9, maxZ: 5.2 }, // biosafety cabinet
+    { minX: -3.05, maxX: -2.05, minZ: 3.9, maxZ: 5.2 }, // shaker incubator
+    { minX: 2.8, maxX: 3.95, minZ: 3.85, maxZ: 5.2 }, // autoclave
+    { minX: 2.75, maxX: 3.9, minZ: 4.2, maxZ: 5.2 }, // waste station
+  ],
+};
+
+function hitsObstacle(x: number, z: number, room: RoomId) {
+  for (const r of [...OBSTACLES, ...(ROOM_OBSTACLES[room] ?? [])]) {
     if (
       x > r.minX - PLAYER_RADIUS &&
       x < r.maxX + PLAYER_RADIUS &&
@@ -259,8 +279,8 @@ function Player({
         let nz = pos.current.z + (fz * f + rz * s) * speed;
         nx = clamp(nx, PLAYER_BOUNDS.minX, PLAYER_BOUNDS.maxX);
         nz = clamp(nz, PLAYER_BOUNDS.minZ, PLAYER_BOUNDS.maxZ);
-        if (!hitsObstacle(nx, pos.current.z)) pos.current.x = nx;
-        if (!hitsObstacle(pos.current.x, nz)) pos.current.z = nz;
+        if (!hitsObstacle(nx, pos.current.z, room)) pos.current.x = nx;
+        if (!hitsObstacle(pos.current.x, nz, room)) pos.current.z = nz;
       }
     }
 
@@ -754,27 +774,19 @@ export default function Lab3D() {
           shadows
           dpr={[1, 1.75]}
           camera={{ fov: 70, near: 0.05, far: 60, position: [0, 1.62, 4.1] }}
-          gl={{ antialias: true }}
+          gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             canvasRef.current = gl.domElement;
+            gl.toneMapping = THREE.ACESFilmicToneMapping;
+            gl.toneMappingExposure = 0.95;
+            gl.outputColorSpace = THREE.SRGBColorSpace;
+            gl.shadowMap.enabled = true;
+            gl.shadowMap.type = THREE.PCFSoftShadowMap;
           }}
         >
           <color attach="background" args={[roomMeta.fog]} />
-          <fog attach="fog" args={[roomMeta.fog, 16, 34]} />
-          <hemisphereLight args={["#ffffff", "#cbd5e1", 1]} />
-          <ambientLight intensity={0.35} />
-          <directionalLight
-            position={[3, 7, 4]}
-            intensity={1.2}
-            castShadow
-            shadow-mapSize={[1024, 1024]}
-            shadow-camera-left={-9}
-            shadow-camera-right={9}
-            shadow-camera-top={9}
-            shadow-camera-bottom={-9}
-            shadow-camera-near={0.5}
-            shadow-camera-far={25}
-          />
+          <fog attach="fog" args={[roomMeta.fog, 24, 52]} />
+          <LabEnvironment />
           <LabRoom room={room} />
           <LabStations hoveredId={hoveredId} activeId={panelId} progress={progress} room={room} onOpen={openStation} />
           <LabSamples room={room} hoveredSampleId={hoveredSampleId} selectedSampleId={sampleId} onOpen={openSample} />
