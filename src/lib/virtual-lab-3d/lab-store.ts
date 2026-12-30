@@ -84,6 +84,8 @@ interface LabStore {
   vrMode: boolean;
   /** Live values of the station sliders, rendered on the 3D models in real time. */
   liveParams: Record<string, Record<string, number>>;
+  /** Interactive equipment state: door open/closed, power on/off, etc. */
+  toggles: Record<string, boolean>;
   progress: Record<string, StationProgress>;
   setRoom: (room: RoomId) => void;
   setLocked: (locked: boolean) => void;
@@ -95,6 +97,7 @@ interface LabStore {
   setVrMode: (on: boolean) => void;
   setLiveParam: (id: StationId, key: string, value: number) => void;
   resetLiveParams: (id: StationId) => void;
+  toggle: (key: string) => void;
   completeStation: (id: StationId, score: number) => void;
   resetProgress: () => void;
 }
@@ -114,6 +117,7 @@ export const useLabStore = create<LabStore>((set) => ({
   samplesOpen: false,
   vrMode: false,
   liveParams: {},
+  toggles: {},
   progress: loadProgress(),
   setRoom: (room) => {
     saveRoom(room);
@@ -139,6 +143,10 @@ export const useLabStore = create<LabStore>((set) => ({
       delete next[id];
       return { liveParams: next };
     }),
+  toggle: (key) =>
+    set((s) => ({
+      toggles: { ...s.toggles, [key]: !s.toggles[key] },
+    })),
   completeStation: (id, score) =>
     set((s) => {
       const prev = s.progress[id];

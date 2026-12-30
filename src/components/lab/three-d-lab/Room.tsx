@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { RealisticLabRoom } from "./LabRealistic";
 import * as THREE from "three";
 import { LAB_EXPERIMENTS } from "./experiments";
 import { ROOM_BY_ID } from "./rooms";
@@ -839,6 +840,12 @@ function RoomDecor({ room }: { room: RoomId }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function LabRoom({ room = "chemistry" }: { room?: RoomId }) {
+  return <RealisticLabRoom room={room} />;
+}
+
+// Legacy flat room kept below only for historical reference; the exported
+// LabRoom above renders the realistic PBR environment from LabRealistic.tsx.
+export function LegacyLabRoom({ room = "chemistry" }: { room?: RoomId }) {
   const meta = ROOM_BY_ID[room];
   const panels: [number, number, number][] = [
     [-3.6, 3.32, -2.4],

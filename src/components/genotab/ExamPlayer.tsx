@@ -50,14 +50,14 @@ export function ExamPlayer({
 
   if (view === undefined) {
     return (
-      <div className={cn("gt-app dark flex items-center justify-center bg-[var(--gt-bg)]", embedded ? "h-full min-h-0" : "min-h-screen")}>
+      <div className={cn("gt-app dark flex items-center justify-center bg-[var(--gt-bg)]", embedded ? "absolute inset-0" : "min-h-screen")}>
         <Loader2 className="size-6 animate-spin text-emerald-300" />
       </div>
     );
   }
   if (view === null) {
     return (
-      <div className={cn("gt-app dark flex flex-col items-center justify-center bg-[var(--gt-bg)] p-6 text-center", embedded ? "h-full min-h-0" : "min-h-screen")}>
+      <div className={cn("gt-app dark flex flex-col items-center justify-center bg-[var(--gt-bg)] p-6 text-center", embedded ? "absolute inset-0" : "min-h-screen")}>
         <p className="text-sm font-bold text-white/70">آزمون در دسترس نیست.</p>
         <button type="button" onClick={onExit} className="mt-3 rounded-full bg-gradient-to-l from-amber-300 via-amber-400 to-orange-400 px-5 py-2 text-xs font-black text-[#241503]">
           بازگشت
@@ -105,7 +105,7 @@ export function ExamPlayer({
       <div
         className={cn(
           "gt-app dark relative overflow-hidden bg-[var(--gt-bg)] px-4 py-8",
-          embedded ? "gt-scroll h-full max-h-full min-h-0 touch-pan-y overflow-y-auto overscroll-contain" : "min-h-screen",
+          embedded ? "gt-scroll absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain" : "min-h-screen",
         )}
         dir="rtl"
       >
@@ -157,7 +157,7 @@ export function ExamPlayer({
       <div
         className={cn(
           "gt-app dark relative overflow-hidden bg-[var(--gt-bg)] px-4 py-8",
-          embedded ? "gt-scroll h-full max-h-full min-h-0 touch-pan-y overflow-y-auto overscroll-contain" : "min-h-screen",
+          embedded ? "gt-scroll absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain" : "min-h-screen",
         )}
         dir="rtl"
       >
@@ -197,7 +197,7 @@ export function ExamPlayer({
     <div
       className={cn(
         "gt-app dark relative flex flex-col overflow-hidden bg-[var(--gt-bg)] text-white",
-        embedded ? "h-full max-h-full min-h-0 flex-1" : "min-h-screen",
+        embedded ? "absolute inset-0" : "min-h-screen",
       )}
       dir="rtl"
     >
@@ -228,7 +228,7 @@ export function ExamPlayer({
           "gt-scroll relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 py-5",
           embedded && "min-h-0 touch-pan-y overflow-y-auto overscroll-contain pb-28",
         )}
-        style={embedded ? { WebkitOverflowScrolling: "touch", touchAction: "pan-y" } : undefined}
+        style={embedded ? { WebkitOverflowScrolling: "touch", touchAction: "pan-y", overflowY: "auto", minHeight: 0 } : undefined}
       >
 
       {question ? (
